@@ -2,7 +2,11 @@ import { after, NextRequest, NextResponse } from "next/server";
 import { createComment, listComments } from "@/lib/comments-store";
 import { notifyNewComment } from "@/lib/notifications";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { extractFirstUrl, sanitizeHttpUrl } from "@/lib/schedule";
+import {
+  extractFirstUrl,
+  sanitizeHttpUrl,
+  stripMeetingPasscodesFromText,
+} from "@/lib/schedule";
 import type { CommentStream } from "@/types/calendar";
 
 const VALID_STREAMS = new Set<CommentStream>(["M11", "M12", "BOTH"]);
@@ -66,15 +70,17 @@ export async function POST(request: NextRequest) {
     const explicitUrl = sanitizeHttpUrl(payload.sharedUrl);
     const detectedUrl = sanitizeHttpUrl(extractFirstUrl(rawBody));
     const sharedUrl = explicitUrl ?? detectedUrl;
+    const scrubbedBody = stripMeetingPasscodesFromText(rawBody);
 
-    if (!rawBody && !sharedUrl) {
+    if (!scrubbedBody && !sharedUrl) {
       return NextResponse.json(
         { error: "body or sharedUrl is required" },
         { status: 400 },
       );
     }
 
-    const body = rawBody || (sharedUrl ? `Shared class link: ${sharedUrl}` : "");
+    const body =
+      scrubbedBody || (sharedUrl ? `Shared class link: ${sharedUrl}` : "");
 
     const comment = await createComment({
       sessionId,

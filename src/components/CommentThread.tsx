@@ -703,6 +703,9 @@ export function CommentThread({
             placeholder={t.formUrlPlaceholder}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
           />
+          <p className="mt-1 text-[10px] text-slate-500">
+            {t.formUrlPrivacyHint}
+          </p>
         </div>
 
         {formError && (

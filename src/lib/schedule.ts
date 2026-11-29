@@ -229,28 +229,28 @@ export function resolveMeetingLink(
 
   if (session.streamUrls?.[stream]) {
     return {
-      url: session.streamUrls[stream]!,
+      url: stripMeetingPasscodesFromUrl(session.streamUrls[stream]!),
       source: "session",
       stream,
     };
   }
   if (session.meetingUrl) {
     return {
-      url: session.meetingUrl,
+      url: stripMeetingPasscodesFromUrl(session.meetingUrl),
       source: "session",
       stream: "BOTH",
     };
   }
   if (mod.streamUrls?.[stream]) {
     return {
-      url: mod.streamUrls[stream]!,
+      url: stripMeetingPasscodesFromUrl(mod.streamUrls[stream]!),
       source: "recurring",
       stream,
     };
   }
   if (mod.defaultMeetingUrl) {
     return {
-      url: mod.defaultMeetingUrl,
+      url: stripMeetingPasscodesFromUrl(mod.defaultMeetingUrl),
       source: "recurring",
       stream: "BOTH",
     };
@@ -275,7 +275,7 @@ export function resolveMeetingLink(
 
   if (candidates.length > 0 && candidates[0].sharedUrl) {
     return {
-      url: candidates[0].sharedUrl,
+      url: stripMeetingPasscodesFromUrl(candidates[0].sharedUrl),
       source: "student",
       stream: candidates[0].stream,
       sharedBy: candidates[0].authorName,
@@ -403,6 +403,58 @@ export function getUpcomingAssignments(
     );
 }
 
+const TEAMS_PASSCODE_PARAMS = new Set(["p", "passcode", "pwd", "password"]);
+const ZOOM_PASSCODE_PARAMS = new Set(["pwd", "passcode", "password"]);
+
+/**
+ * Strip embedded meeting passcodes (e.g. Teams `?p=...`, Zoom `?pwd=...`)
+ * so live classroom join URLs never expose passcodes on a public site/repo.
+ */
+export function stripMeetingPasscodesFromUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const isTeams =
+      host === "teams.microsoft.com" ||
+      host.endsWith(".teams.microsoft.com") ||
+      host === "teams.live.com" ||
+      host.endsWith(".teams.live.com");
+    const isZoom =
+      host === "zoom.us" ||
+      host.endsWith(".zoom.us") ||
+      host === "zoom.com" ||
+      host.endsWith(".zoom.com");
+
+    if (!isTeams && !isZoom) {
+      return rawUrl;
+    }
+
+    const blockedParams = isTeams
+      ? TEAMS_PASSCODE_PARAMS
+      : ZOOM_PASSCODE_PARAMS;
+    let changed = false;
+    for (const key of Array.from(parsed.searchParams.keys())) {
+      if (blockedParams.has(key.toLowerCase())) {
+        parsed.searchParams.delete(key);
+        changed = true;
+      }
+    }
+
+    return changed ? parsed.toString() : rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
+
+/** Scrub meeting passcodes from any Teams/Zoom URLs pasted inside free text */
+export function stripMeetingPasscodesFromText(text: string): string {
+  return text.replace(/https?:\/\/[^\s<>()]+/gi, (match) => {
+    const trailing = match.match(/[.,;!?]+$/)?.[0] ?? "";
+    const core = trailing ? match.slice(0, -trailing.length) : match;
+    return `${stripMeetingPasscodesFromUrl(core)}${trailing}`;
+  });
+}
+
 /** Extract the first HTTP(S) URL from free text (e.g. a pasted Teams link) */
 export function extractFirstUrl(text: string): string | undefined {
   const match = text.match(/https?:\/\/[^\s<>()]+/i);
@@ -410,7 +462,7 @@ export function extractFirstUrl(text: string): string | undefined {
   return match[0].replace(/[.,;!?]+$/, "");
 }
 
-/** Validate a URL is safe http(s) */
+/** Validate a URL is safe http(s) and strip any embedded meeting passcodes */
 export function sanitizeHttpUrl(raw?: string): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
@@ -418,7 +470,7 @@ export function sanitizeHttpUrl(raw?: string): string | undefined {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return parsed.toString();
+      return stripMeetingPasscodesFromUrl(parsed.toString());
     }
     return undefined;
   } catch {

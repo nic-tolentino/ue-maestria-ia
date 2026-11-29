@@ -114,6 +114,7 @@ export const MODULE_COLORS: Record<
  * Tip: When a professor uses a recurring Teams URL for every session,
  * add it to `streamUrls: { M11: "https://...", M12: "https://..." }`
  * (or `defaultMeetingUrl` if both M11 and M12 share the exact same room).
+ * Never commit meeting passcodes (`?p=...` / `?pwd=...`) — keep join URLs passcode-free.
  */
 export const MODULES: ModuleInfo[] = [
   // ===================== INFORMACIÓN GENERAL / AULA TUTOR =====================

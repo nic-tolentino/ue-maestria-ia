@@ -40,6 +40,10 @@ function getInitials(name: string): string {
     .filter((w) => w.length > 0);
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  const last = parts[parts.length - 1];
+  if (last.endsWith(".")) {
+    return `${parts[0][0]}${last[0]}`.toUpperCase();
+  }
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 

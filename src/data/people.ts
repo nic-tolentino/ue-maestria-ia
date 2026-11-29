@@ -98,6 +98,7 @@ export const PROGRAM_LEADERSHIP: ProgramStaffMember[] = [
 
 /**
  * Elected student representatives per stream (announced by David Garde via Aula Tutor).
+ * Names are abbreviated to first name + surname initial for student privacy (RGPD).
  */
 export const CLASS_REPRESENTATIVES: ClassRepresentative[] = [
   {

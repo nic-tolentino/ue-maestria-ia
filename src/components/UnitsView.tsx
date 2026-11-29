@@ -33,6 +33,7 @@ import {
   isAssignmentPast,
   resolveMeetingLink,
   resolveRecordings,
+  stripMeetingPasscodesFromUrl,
 } from "@/lib/schedule";
 import type {
   Assignment,
@@ -419,10 +420,11 @@ export function UnitsView({
                     selectedModule.streamUrls?.[st] ??
                     selectedModule.defaultMeetingUrl;
                   if (!recurring) return null;
+                  const safeRecurring = stripMeetingPasscodesFromUrl(recurring);
                   return (
                     <a
                       key={st}
-                      href={recurring}
+                      href={safeRecurring}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-white transition ${

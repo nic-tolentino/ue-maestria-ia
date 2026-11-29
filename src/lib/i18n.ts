@@ -149,7 +149,8 @@ export const TRANSLATIONS = {
     peopleNoMatches: "No se encontraron personas con ese filtro.",
     peopleLeadershipTitle: "Dirección académica y Tutoría Online",
     peopleRepsTitle: "Delegados de clase",
-    peopleRepsSubtitle: "Representantes estudiantiles elegidos por grupo",
+    peopleRepsSubtitle:
+      "Representantes estudiantiles por grupo (nombres abreviados por privacidad)",
     peopleFacultyTitle: "Profesorado por asignatura",
     peopleFacultyHint: "Pulsa una asignatura para ver su guía y evaluación",
     peopleSupportTitle: "Orientación y apoyo al estudiante (ODI)",
@@ -171,6 +172,8 @@ export const TRANSLATIONS = {
       "Ej. El profesor dijo que empezamos a las 18:45, o pega aquí el enlace de Teams...",
     formUrlOptional: "Enlace de Teams / videollamada (opcional)",
     formUrlPlaceholder: "https://teams.microsoft.com/...",
+    formUrlPrivacyHint:
+      "Por seguridad, los códigos de acceso (?p=...) de Teams/Zoom se eliminan automáticamente.",
     formSubmit: "Publicar comentario",
     formSubmitting: "Publicando...",
     formErrorName: "Por favor, escribe tu nombre.",
@@ -369,7 +372,8 @@ export const TRANSLATIONS = {
     peopleNoMatches: "No people matched that filter.",
     peopleLeadershipTitle: "Program Leadership & Online Tutoring",
     peopleRepsTitle: "Class Representatives (Delegados)",
-    peopleRepsSubtitle: "Elected student representatives per stream",
+    peopleRepsSubtitle:
+      "Elected student representatives per stream (abbreviated for privacy)",
     peopleFacultyTitle: "Faculty & Professors by Unit",
     peopleFacultyHint: "Click any unit to open its syllabus, guide & grades",
     peopleSupportTitle: "Educational Guidance & Support (ODI)",
@@ -391,6 +395,8 @@ export const TRANSLATIONS = {
       "e.g. Prof said we're starting at 18:45, or paste today's Teams link here...",
     formUrlOptional: "Teams / video link (optional)",
     formUrlPlaceholder: "https://teams.microsoft.com/...",
+    formUrlPrivacyHint:
+      "For privacy, Teams/Zoom meeting passcodes (?p=...) are stripped automatically.",
     formSubmit: "Post comment",
     formSubmitting: "Posting...",
     formErrorName: "Please enter your name.",

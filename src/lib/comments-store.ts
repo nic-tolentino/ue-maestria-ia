@@ -2,6 +2,10 @@ import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
+import {
+  stripMeetingPasscodesFromText,
+  stripMeetingPasscodesFromUrl,
+} from "@/lib/schedule";
 import type {
   CommentStream,
   ReportReason,
@@ -42,8 +46,18 @@ interface DbCommentRow {
   created_at: string | Date;
 }
 
-function rowToComment(row: DbCommentRow): SessionComment {
+function sanitizeStoredComment(comment: SessionComment): SessionComment {
   return {
+    ...comment,
+    body: stripMeetingPasscodesFromText(comment.body),
+    sharedUrl: comment.sharedUrl
+      ? stripMeetingPasscodesFromUrl(comment.sharedUrl)
+      : undefined,
+  };
+}
+
+function rowToComment(row: DbCommentRow): SessionComment {
+  return sanitizeStoredComment({
     id: row.id,
     sessionId: row.session_id,
     authorName: row.author_name,
@@ -57,7 +71,7 @@ function rowToComment(row: DbCommentRow): SessionComment {
       row.created_at instanceof Date
         ? row.created_at.toISOString()
         : new Date(row.created_at).toISOString(),
-  };
+  });
 }
 
 let schemaReadyPromise: Promise<void> | null = null;
@@ -266,7 +280,7 @@ export async function listComments(
   const filtered = sessionId
     ? all.filter((c) => c.sessionId === sessionId)
     : all;
-  return [...filtered].sort((a, b) => {
+  return filtered.map(sanitizeStoredComment).sort((a, b) => {
     if (Boolean(b.isPinned) !== Boolean(a.isPinned)) {
       return Number(Boolean(b.isPinned)) - Number(Boolean(a.isPinned));
     }
@@ -287,8 +301,10 @@ export async function createComment(
 ): Promise<SessionComment> {
   const id = `c_${crypto.randomUUID()}`;
   const authorName = input.authorName.trim().slice(0, 60);
-  const body = input.body.trim().slice(0, 1500);
-  const sharedUrl = input.sharedUrl?.trim() || undefined;
+  const body = stripMeetingPasscodesFromText(input.body.trim()).slice(0, 1500);
+  const sharedUrl = input.sharedUrl?.trim()
+    ? stripMeetingPasscodesFromUrl(input.sharedUrl.trim())
+    : undefined;
 
   if (getStorageMode() === "neon") {
     await ensureNeonSchema();
