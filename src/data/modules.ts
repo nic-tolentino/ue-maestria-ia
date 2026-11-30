@@ -204,9 +204,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/introduccion-data-science-ia.pdf",
     guideRef: "6496b3ee",
     descriptionEs:
-      "1º Semestre · Módulo 1 (finalizado el 19 nov 2026). Marco conceptual e historia de la IA, razonamiento automático, preparación de datos, estructuras Big Data y programación en la nube.",
+      "1º Semestre · Módulo 1 (2 nov – 19 nov 2026 · finalizado). Marco conceptual e historia de la IA, razonamiento automático, preparación de datos, estructuras Big Data y programación en la nube.",
     descriptionEn:
-      "1st Semester · Module 1 (completed Nov 19, 2026). AI conceptual framework & history, automated reasoning, data preparation, Big Data indexing, and cloud data science programming.",
+      "1st Semester · Module 1 (Nov 2 – Nov 19, 2026 · completed). AI conceptual framework & history, automated reasoning, data preparation, Big Data indexing, and cloud data science programming.",
     professors: {
       M11: "Miguel Ángel Torres",
       M12: "Sonia Montagud Gregori",
@@ -488,9 +488,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/redes-neuronales-deep-learning.pdf",
     guideRef: "caefbc7c",
     descriptionEs:
-      "1º Semestre · Módulo 3. Arquitecturas profundas, optimización, ajuste de hiperparámetros, regularización y aplicaciones en visión y lenguaje natural.",
+      "1º Semestre · Módulo 3 (17 dic 2026 – 25 ene 2027). Arquitecturas profundas, optimización, ajuste de hiperparámetros, regularización y aplicaciones en visión y lenguaje natural.",
     descriptionEn:
-      "1st Semester · Module 3. Deep neural architectures, optimization, hyperparameter tuning, regularization, and applications in vision and NLP.",
+      "1st Semester · Module 3 (Dec 17, 2026 – Jan 25, 2027). Deep neural architectures, optimization, hyperparameter tuning, regularization, and applications in vision and NLP.",
     professors: {
       M11: "Alejandro Perdiguero O'Leary",
     },
@@ -624,9 +624,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/ia-generativa.pdf",
     guideRef: "8c0c08c4",
     descriptionEs:
-      "1º Semestre · Módulo 4. Modelos generativos (GANs, VAEs, LLMs, difusión), ecosistemas abiertos y plataformas propietarias, fine-tuning, evaluación y mitigación de errores.",
+      "1º Semestre · Módulo 4 (28 ene – 15 feb 2027). Modelos generativos (GANs, VAEs, LLMs, difusión), ecosistemas abiertos y plataformas propietarias, fine-tuning, evaluación y mitigación de errores.",
     descriptionEn:
-      "1st Semester · Module 4. Generative models (GANs, VAEs, LLMs, diffusion), open-source & proprietary platforms, fine-tuning, evaluation, and error mitigation.",
+      "1st Semester · Module 4 (Jan 28 – Feb 15, 2027). Generative models (GANs, VAEs, LLMs, diffusion), open-source & proprietary platforms, fine-tuning, evaluation, and error mitigation.",
     professors: {
       M11: "Pablo del Vecchio",
       M12: "Idir Ouhab",
@@ -771,9 +771,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/procesamiento-lenguaje-natural.pdf",
     guideRef: "d430c4f4",
     descriptionEs:
-      "1º Semestre · Módulo 5. Tokenización, análisis sintáctico, extracción de características, resolución de ambigüedad semántica y generación de lenguaje natural.",
+      "1º Semestre · Módulo 5 (18 feb – 8 mar 2027). Tokenización, análisis sintáctico, extracción de características, resolución de ambigüedad semántica y generación de lenguaje natural.",
     descriptionEn:
-      "1st Semester · Module 5. Tokenization, syntactic analysis, feature extraction, semantic disambiguation, and natural language generation.",
+      "1st Semester · Module 5 (Feb 18 – Mar 8, 2027). Tokenization, syntactic analysis, feature extraction, semantic disambiguation, and natural language generation.",
     professors: {
       M11: "Aurora Cobo Aguilera",
       M12: "Mara Chinea Ríos",
@@ -915,9 +915,9 @@ export const MODULES: ModuleInfo[] = [
     category: "certification",
     semester: "cert",
     descriptionEs:
-      "Clases 2–10 (Nov–Feb). Conceptos de IA, ML e IA generativa en AWS; Bedrock, SageMaker AI, IA responsable, seguridad y gobernanza.",
+      "Clases 1–10 (5 nov 2026 – 2 feb 2027 · martes). Conceptos de IA, ML e IA generativa en AWS; Bedrock, SageMaker AI, IA responsable, seguridad y gobernanza.",
     descriptionEn:
-      "Classes 2–10 (Nov–Feb). AI, ML & generative AI concepts on AWS; Bedrock, SageMaker AI, Responsible AI, security & governance.",
+      "Classes 1–10 (Nov 5, 2026 – Feb 2, 2027 · Tuesdays). AI, ML & generative AI concepts on AWS; Bedrock, SageMaker AI, Responsible AI, security & governance.",
     professors: {
       M12: "Moisés Alberto Álvaro Blanco",
     },
@@ -936,9 +936,9 @@ export const MODULES: ModuleInfo[] = [
     category: "certification",
     semester: "cert",
     descriptionEs:
-      "Clases 11–18 (Feb–Abr). Conceptos de IA y práctica en Microsoft Foundry; modelos, agentes, voz, visión, extracción, Python, REST APIs y SDKs.",
+      "Clases 11–18 (9 feb – 20 abr 2027 · martes). Conceptos de IA y práctica en Microsoft Foundry; modelos, agentes, voz, visión, extracción, Python, REST APIs y SDKs.",
     descriptionEn:
-      "Classes 11–18 (Feb–Apr). AI concepts & hands-on Microsoft Foundry; models, agents, speech, vision, extraction, Python, REST APIs & SDKs.",
+      "Classes 11–18 (Feb 9 – Apr 20, 2027 · Tuesdays). AI concepts & hands-on Microsoft Foundry; models, agents, speech, vision, extraction, Python, REST APIs & SDKs.",
     streamUrls: {},
   },
 
@@ -959,9 +959,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/computer-vision.pdf",
     guideRef: "d1c4dafd",
     descriptionEs:
-      "2º Semestre · Módulo 6. Reconocimiento de objetos, segmentación, seguimiento de movimiento, extracción de características y modelos generativos aplicados a visión por computador.",
+      "2º Semestre · Módulo 6 (11 mar – 19 abr 2027). Reconocimiento de objetos, segmentación, seguimiento de movimiento, extracción de características y modelos generativos aplicados a visión por computador.",
     descriptionEn:
-      "2nd Semester · Module 6. Object recognition, segmentation, motion tracking, visual feature extraction, and generative models applied to computer vision.",
+      "2nd Semester · Module 6 (Mar 11 – Apr 19, 2027). Object recognition, segmentation, motion tracking, visual feature extraction, and generative models applied to computer vision.",
     professors: {
       M11: "Jorge López Fresco",
     },
@@ -1110,9 +1110,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/ia-ciberseguridad.pdf",
     guideRef: "d3e56ca0",
     descriptionEs:
-      "2º Semestre · Módulo 7. Amenazas digitales, detección de anomalías e intrusiones basadas en IA, respuestas automáticas, deep learning en seguridad y mitigación de vulnerabilidades.",
+      "2º Semestre · Módulo 7 (22 abr – 11 may 2027). Amenazas digitales, detección de anomalías e intrusiones basadas en IA, respuestas automáticas, deep learning en seguridad y mitigación de vulnerabilidades.",
     descriptionEn:
-      "2nd Semester · Module 7. Digital threats, AI-driven anomaly & intrusion detection, automated incident response, deep learning in cybersecurity, and vulnerability mitigation.",
+      "2nd Semester · Module 7 (Apr 22 – May 11, 2027). Digital threats, AI-driven anomaly & intrusion detection, automated incident response, deep learning in cybersecurity, and vulnerability mitigation.",
     professors: {
       M11: "Lidia Contreras Ochando & Daniel Stanislowsky",
     },
@@ -1251,9 +1251,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/ia-sociedad-empresa.pdf",
     guideRef: "0ac26ccd",
     descriptionEs:
-      "2º Semestre · Módulo 8. Aplicaciones de IA en salud, finanzas, educación, comercio y logística; estrategia empresarial, EU AI Act, GDPR, ética y sostenibilidad.",
+      "2º Semestre · Módulo 8 (13 may – 1 jun 2027). Aplicaciones de IA en salud, finanzas, educación, comercio y logística; estrategia empresarial, EU AI Act, GDPR, ética y sostenibilidad.",
     descriptionEn:
-      "2nd Semester · Module 8. AI applications in healthcare, finance, education, retail & logistics; business strategy, EU AI Act, GDPR, ethics, and sustainability.",
+      "2nd Semester · Module 8 (May 13 – Jun 1, 2027). AI applications in healthcare, finance, education, retail & logistics; business strategy, EU AI Act, GDPR, ethics, and sustainability.",
     professors: {
       M11: "Miguel Ángel Torres",
       M12: "Sonia Montagud Gregori",
@@ -1394,9 +1394,9 @@ export const MODULES: ModuleInfo[] = [
     guidePdfUrl: "/guides/metodologia-investigacion.pdf",
     guideRef: "1c51d6e1",
     descriptionEs:
-      "2º Semestre · Optativa (itinerario I+D / doctorado frente a Prácticas en empresa). Diseño experimental en IA, análisis de datos, redacción científica, reproducibilidad y ética investigadora.",
+      "2º Semestre · Optativa (3 jun – 22 jun 2027 · itinerario I+D / doctorado frente a Prácticas en empresa). Diseño experimental en IA, análisis de datos, redacción científica, reproducibilidad y ética investigadora.",
     descriptionEn:
-      "2nd Semester · Elective (R&D / PhD track vs. Company Internship). Experimental design in AI, data analysis, scientific writing, reproducibility, and research ethics.",
+      "2nd Semester · Elective (Jun 3 – Jun 22, 2027 · R&D / PhD track vs. Company Internship). Experimental design in AI, data analysis, scientific writing, reproducibility, and research ethics.",
     professors: {
       M11: "Víctor Yeste Moreno",
       M12: "Víctor Yeste Moreno",

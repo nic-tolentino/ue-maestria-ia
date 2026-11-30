@@ -206,6 +206,10 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 5 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 5 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "El Portal del Estudiante muestra Machine Learning en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Machine Learning in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
   { id: "2026-12-03-thu", date: "2026-12-03", startTime: "18:30", endTime: "21:30", moduleId: "ml" },
 
@@ -229,23 +233,26 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 6 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 6 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "El Portal del Estudiante muestra Machine Learning en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Machine Learning in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
   {
     id: "2026-12-17-thu",
     date: "2026-12-17",
     startTime: "18:30",
     endTime: "21:30",
-    moduleId: "tbd",
-    notesEs:
-      "Por confirmar si habrá clase o qué módulo empieza tras finalizar Machine Learning el 14 dic.",
-    notesEn:
-      "TBD whether this session will run or which module starts after Machine Learning ends on Dec 14.",
+    moduleId: "deep-learning",
+    notesEs: "Inicio del módulo Redes Neuronales y Deep Learning.",
+    notesEn: "First session of Neural Networks & Deep Learning.",
   },
 
   // ===================== JANUARY 2027 =====================
-  { id: "2027-01-07-thu", date: "2027-01-07", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  // Note: Dec 21 – Jan 6 skipped (Christmas / Epiphany break)
+  { id: "2027-01-07-thu", date: "2027-01-07", startTime: "18:30", endTime: "21:30", moduleId: "deep-learning" },
 
-  { id: "2027-01-11-mon", date: "2027-01-11", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-01-11-mon", date: "2027-01-11", startTime: "18:30", endTime: "20:30", moduleId: "deep-learning" },
   {
     id: "2027-01-12-tue",
     date: "2027-01-12",
@@ -254,10 +261,14 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 7 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 7 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "El Portal del Estudiante muestra Deep Learning en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Deep Learning in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-01-14-thu", date: "2027-01-14", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-01-14-thu", date: "2027-01-14", startTime: "18:30", endTime: "21:30", moduleId: "deep-learning" },
 
-  { id: "2027-01-18-mon", date: "2027-01-18", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-01-18-mon", date: "2027-01-18", startTime: "18:30", endTime: "20:30", moduleId: "deep-learning" },
   {
     id: "2027-01-19-tue",
     date: "2027-01-19",
@@ -266,10 +277,22 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 8 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 8 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "El Portal del Estudiante muestra Deep Learning en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Deep Learning in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-01-21-thu", date: "2027-01-21", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-01-21-thu", date: "2027-01-21", startTime: "18:30", endTime: "21:30", moduleId: "deep-learning" },
 
-  { id: "2027-01-25-mon", date: "2027-01-25", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  {
+    id: "2027-01-25-mon",
+    date: "2027-01-25",
+    startTime: "18:30",
+    endTime: "20:30",
+    moduleId: "deep-learning",
+    notesEs: "Última sesión del módulo Redes Neuronales y Deep Learning.",
+    notesEn: "Final session of Neural Networks & Deep Learning.",
+  },
   {
     id: "2027-01-26-tue",
     date: "2027-01-26",
@@ -278,11 +301,23 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 9 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 9 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "El Portal del Estudiante muestra IA Generativa en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Generative AI in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-01-28-thu", date: "2027-01-28", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  {
+    id: "2027-01-28-thu",
+    date: "2027-01-28",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "genai",
+    notesEs: "Inicio del módulo IA Generativa.",
+    notesEn: "First session of Generative AI.",
+  },
 
   // ===================== FEBRUARY 2027 =====================
-  { id: "2027-02-01-mon", date: "2027-02-01", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-02-01-mon", date: "2027-02-01", startTime: "18:30", endTime: "20:30", moduleId: "genai" },
   {
     id: "2027-02-02-tue",
     date: "2027-02-02",
@@ -291,10 +326,14 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-aws",
     title: "Clase 10 · AWS Certified AI Practitioner (AIF-C01)",
     titleEn: "Class 10 · AWS Certified AI Practitioner (AIF-C01)",
+    notesEs:
+      "Última sesión de AWS AI Practitioner. El Portal del Estudiante muestra IA Generativa en este hueco de martes.",
+    notesEn:
+      "Final session of AWS AI Practitioner. The Student Portal lists Generative AI in this Tuesday slot.",
   },
-  { id: "2027-02-04-thu", date: "2027-02-04", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-02-04-thu", date: "2027-02-04", startTime: "18:30", endTime: "21:30", moduleId: "genai" },
 
-  { id: "2027-02-08-mon", date: "2027-02-08", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-02-08-mon", date: "2027-02-08", startTime: "18:30", endTime: "20:30", moduleId: "genai" },
   {
     id: "2027-02-09-tue",
     date: "2027-02-09",
@@ -303,10 +342,22 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 11 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 11 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "Inicio de Azure AI Fundamentals. El Portal del Estudiante muestra IA Generativa en este hueco de martes.",
+    notesEn:
+      "First session of Azure AI Fundamentals. The Student Portal lists Generative AI in this Tuesday slot.",
   },
-  { id: "2027-02-11-thu", date: "2027-02-11", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-02-11-thu", date: "2027-02-11", startTime: "18:30", endTime: "21:30", moduleId: "genai" },
 
-  { id: "2027-02-15-mon", date: "2027-02-15", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  {
+    id: "2027-02-15-mon",
+    date: "2027-02-15",
+    startTime: "18:30",
+    endTime: "20:30",
+    moduleId: "genai",
+    notesEs: "Última sesión del módulo IA Generativa.",
+    notesEn: "Final session of Generative AI.",
+  },
   {
     id: "2027-02-16-tue",
     date: "2027-02-16",
@@ -315,10 +366,22 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 12 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 12 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra Procesamiento del Lenguaje Natural en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Natural Language Processing in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-02-18-thu", date: "2027-02-18", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  {
+    id: "2027-02-18-thu",
+    date: "2027-02-18",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "nlp",
+    notesEs: "Inicio del módulo Procesamiento del Lenguaje Natural (NLP).",
+    notesEn: "First session of Natural Language Processing (NLP).",
+  },
 
-  { id: "2027-02-22-mon", date: "2027-02-22", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-02-22-mon", date: "2027-02-22", startTime: "18:30", endTime: "20:30", moduleId: "nlp" },
   {
     id: "2027-02-23-tue",
     date: "2027-02-23",
@@ -327,11 +390,15 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 13 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 13 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra NLP en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists NLP in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-02-25-thu", date: "2027-02-25", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-02-25-thu", date: "2027-02-25", startTime: "18:30", endTime: "21:30", moduleId: "nlp" },
 
   // ===================== MARCH 2027 =====================
-  { id: "2027-03-01-mon", date: "2027-03-01", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-03-01-mon", date: "2027-03-01", startTime: "18:30", endTime: "20:30", moduleId: "nlp" },
   {
     id: "2027-03-02-tue",
     date: "2027-03-02",
@@ -340,10 +407,22 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 14 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 14 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra NLP en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists NLP in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-03-04-thu", date: "2027-03-04", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-03-04-thu", date: "2027-03-04", startTime: "18:30", endTime: "21:30", moduleId: "nlp" },
 
-  { id: "2027-03-08-mon", date: "2027-03-08", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  {
+    id: "2027-03-08-mon",
+    date: "2027-03-08",
+    startTime: "18:30",
+    endTime: "20:30",
+    moduleId: "nlp",
+    notesEs: "Última sesión del módulo Procesamiento del Lenguaje Natural (NLP).",
+    notesEn: "Final session of Natural Language Processing (NLP).",
+  },
   {
     id: "2027-03-09-tue",
     date: "2027-03-09",
@@ -352,10 +431,23 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 15 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 15 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra Computer Vision en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Computer Vision in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-03-11-thu", date: "2027-03-11", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  {
+    id: "2027-03-11-thu",
+    date: "2027-03-11",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "cv",
+    notesEs: "Inicio del módulo Computer Vision.",
+    notesEn: "First session of Computer Vision.",
+  },
 
-  { id: "2027-03-22-mon", date: "2027-03-22", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  // Note: Mar 15–21 skipped (Fallas Valencia)
+  { id: "2027-03-22-mon", date: "2027-03-22", startTime: "18:30", endTime: "20:30", moduleId: "cv" },
   {
     id: "2027-03-23-tue",
     date: "2027-03-23",
@@ -364,11 +456,15 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 16 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 16 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra Computer Vision en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Computer Vision in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
 
   // ===================== APRIL 2027 =====================
-  // Note: 1st Semester Evaluation Exams are Apr 10–11, 2027
-  { id: "2027-04-12-mon", date: "2027-04-12", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  // Note: Mar 29–Apr 11 skipped (Semana Santa & 1st Semester Evaluation Exams Apr 10–11, 2027)
+  { id: "2027-04-12-mon", date: "2027-04-12", startTime: "18:30", endTime: "20:30", moduleId: "cv" },
   {
     id: "2027-04-13-tue",
     date: "2027-04-13",
@@ -377,10 +473,22 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 17 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 17 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "El Portal del Estudiante muestra Computer Vision en este hueco de martes; el track de Certificaciones Cloud ocupa los martes hasta el 20 abr.",
+    notesEn:
+      "The Student Portal lists Computer Vision in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
-  { id: "2027-04-15-thu", date: "2027-04-15", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-04-15-thu", date: "2027-04-15", startTime: "18:30", endTime: "21:30", moduleId: "cv" },
 
-  { id: "2027-04-19-mon", date: "2027-04-19", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  {
+    id: "2027-04-19-mon",
+    date: "2027-04-19",
+    startTime: "18:30",
+    endTime: "20:30",
+    moduleId: "cv",
+    notesEs: "Última sesión del módulo Computer Vision.",
+    notesEn: "Final session of Computer Vision.",
+  },
   {
     id: "2027-04-20-tue",
     date: "2027-04-20",
@@ -389,44 +497,96 @@ export const SESSIONS: ClassSession[] = [
     moduleId: "cert-azure",
     title: "Clase 18 · Microsoft Azure AI Fundamentals (AI-901)",
     titleEn: "Class 18 · Microsoft Azure AI Fundamentals (AI-901)",
+    notesEs:
+      "Última sesión del track de Certificaciones Cloud (Azure AI-901). El Portal del Estudiante muestra Computer Vision en este hueco.",
+    notesEn:
+      "Final session of the Cloud Certifications track (Azure AI-901). The Student Portal lists Computer Vision in this slot.",
   },
-  { id: "2027-04-22-thu", date: "2027-04-22", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  {
+    id: "2027-04-22-thu",
+    date: "2027-04-22",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "ia-ciberseguridad",
+    notesEs: "Inicio del módulo IA en Ciberseguridad.",
+    notesEn: "First session of AI in Cybersecurity.",
+  },
 
-  { id: "2027-04-26-mon", date: "2027-04-26", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-04-27-tue", date: "2027-04-27", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-04-29-thu", date: "2027-04-29", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-04-26-mon", date: "2027-04-26", startTime: "18:30", endTime: "20:30", moduleId: "ia-ciberseguridad" },
+  { id: "2027-04-27-tue", date: "2027-04-27", startTime: "18:30", endTime: "21:30", moduleId: "ia-ciberseguridad" },
+  { id: "2027-04-29-thu", date: "2027-04-29", startTime: "18:30", endTime: "21:30", moduleId: "ia-ciberseguridad" },
 
   // ===================== MAY 2027 =====================
-  { id: "2027-05-03-mon", date: "2027-05-03", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-05-04-tue", date: "2027-05-04", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-05-06-thu", date: "2027-05-06", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-05-03-mon", date: "2027-05-03", startTime: "18:30", endTime: "20:30", moduleId: "ia-ciberseguridad" },
+  { id: "2027-05-04-tue", date: "2027-05-04", startTime: "18:30", endTime: "21:30", moduleId: "ia-ciberseguridad" },
+  { id: "2027-05-06-thu", date: "2027-05-06", startTime: "18:30", endTime: "21:30", moduleId: "ia-ciberseguridad" },
 
-  { id: "2027-05-10-mon", date: "2027-05-10", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-05-11-tue", date: "2027-05-11", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-05-13-thu", date: "2027-05-13", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-05-10-mon", date: "2027-05-10", startTime: "18:30", endTime: "20:30", moduleId: "ia-ciberseguridad" },
+  {
+    id: "2027-05-11-tue",
+    date: "2027-05-11",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "ia-ciberseguridad",
+    notesEs: "Última sesión del módulo IA en Ciberseguridad.",
+    notesEn: "Final session of AI in Cybersecurity.",
+  },
+  {
+    id: "2027-05-13-thu",
+    date: "2027-05-13",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "ia-sociedad",
+    notesEs: "Inicio del módulo IA para la Sociedad y la Empresa.",
+    notesEn: "First session of AI for Society & Business.",
+  },
 
-  { id: "2027-05-17-mon", date: "2027-05-17", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-05-18-tue", date: "2027-05-18", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-05-20-thu", date: "2027-05-20", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-05-17-mon", date: "2027-05-17", startTime: "18:30", endTime: "20:30", moduleId: "ia-sociedad" },
+  { id: "2027-05-18-tue", date: "2027-05-18", startTime: "18:30", endTime: "21:30", moduleId: "ia-sociedad" },
+  { id: "2027-05-20-thu", date: "2027-05-20", startTime: "18:30", endTime: "21:30", moduleId: "ia-sociedad" },
 
-  { id: "2027-05-24-mon", date: "2027-05-24", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-05-25-tue", date: "2027-05-25", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-05-27-thu", date: "2027-05-27", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-05-24-mon", date: "2027-05-24", startTime: "18:30", endTime: "20:30", moduleId: "ia-sociedad" },
+  { id: "2027-05-25-tue", date: "2027-05-25", startTime: "18:30", endTime: "21:30", moduleId: "ia-sociedad" },
+  { id: "2027-05-27-thu", date: "2027-05-27", startTime: "18:30", endTime: "21:30", moduleId: "ia-sociedad" },
 
-  { id: "2027-05-31-mon", date: "2027-05-31", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
+  { id: "2027-05-31-mon", date: "2027-05-31", startTime: "18:30", endTime: "20:30", moduleId: "ia-sociedad" },
 
   // ===================== JUNE 2027 =====================
-  { id: "2027-06-01-tue", date: "2027-06-01", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-06-03-thu", date: "2027-06-03", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  {
+    id: "2027-06-01-tue",
+    date: "2027-06-01",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "ia-sociedad",
+    notesEs: "Última sesión del módulo IA para la Sociedad y la Empresa.",
+    notesEn: "Final session of AI for Society & Business.",
+  },
+  {
+    id: "2027-06-03-thu",
+    date: "2027-06-03",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "metodologia",
+    notesEs: "Inicio del módulo Metodología de la Investigación.",
+    notesEn: "First session of Research Methodology.",
+  },
 
-  { id: "2027-06-07-mon", date: "2027-06-07", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-06-08-tue", date: "2027-06-08", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-06-10-thu", date: "2027-06-10", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-06-07-mon", date: "2027-06-07", startTime: "18:30", endTime: "20:30", moduleId: "metodologia" },
+  { id: "2027-06-08-tue", date: "2027-06-08", startTime: "18:30", endTime: "21:30", moduleId: "metodologia" },
+  { id: "2027-06-10-thu", date: "2027-06-10", startTime: "18:30", endTime: "21:30", moduleId: "metodologia" },
 
-  { id: "2027-06-14-mon", date: "2027-06-14", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-06-15-tue", date: "2027-06-15", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
-  { id: "2027-06-17-thu", date: "2027-06-17", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-06-14-mon", date: "2027-06-14", startTime: "18:30", endTime: "20:30", moduleId: "metodologia" },
+  { id: "2027-06-15-tue", date: "2027-06-15", startTime: "18:30", endTime: "21:30", moduleId: "metodologia" },
+  { id: "2027-06-17-thu", date: "2027-06-17", startTime: "18:30", endTime: "21:30", moduleId: "metodologia" },
 
-  { id: "2027-06-21-mon", date: "2027-06-21", startTime: "18:30", endTime: "20:30", moduleId: "tbd" },
-  { id: "2027-06-22-tue", date: "2027-06-22", startTime: "18:30", endTime: "21:30", moduleId: "tbd" },
+  { id: "2027-06-21-mon", date: "2027-06-21", startTime: "18:30", endTime: "20:30", moduleId: "metodologia" },
+  {
+    id: "2027-06-22-tue",
+    date: "2027-06-22",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "metodologia",
+    notesEs: "Última sesión de Metodología de la Investigación y fin de clases regulares del curso.",
+    notesEn: "Final session of Research Methodology and end of regular classes.",
+  },
 ];
