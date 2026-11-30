@@ -195,7 +195,16 @@ export const SESSIONS: ClassSession[] = [
       "For both M11 and M12 students enrolled in the External Academic Internships elective (instead of Research Methodology). Posted by Víctor Manuel Yeste Moreno; Microsoft Teams link pending. Speakers: Internships Unit (admin process, required documentation & deadlines) and Internships Coordinator (procedure & placement criteria), followed by Q&A. The session will be recorded. Duration estimated (14:30–15:30).",
   },
 
-  { id: "2026-11-30-mon", date: "2026-11-30", startTime: "18:30", endTime: "20:30", moduleId: "ml" },
+  {
+    id: "2026-11-30-mon",
+    date: "2026-11-30",
+    startTime: "18:30",
+    endTime: "20:30",
+    moduleId: "ml",
+    streamUrls: {
+      M12: "https://teams.microsoft.com/meet/3814485093931008",
+    },
+  },
 
   // ===================== DECEMBER 2026 =====================
   {

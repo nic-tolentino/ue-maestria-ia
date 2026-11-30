@@ -467,10 +467,8 @@ export const MODULES: ModuleInfo[] = [
         dueDateLabelEn: "Apr 10–11, 2027 (1st Semester Exams)",
       },
     ],
-    streamUrls: {
-      M11: "https://teams.microsoft.com/meet/3350679196206946",
-      M12: "https://teams.microsoft.com/meet/3113043422135988",
-    },
+    // ML creates a new Teams meeting per session rather than reusing a recurring room
+    streamUrls: {},
   },
   {
     id: "deep-learning",
