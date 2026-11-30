@@ -202,6 +202,7 @@ export const SESSIONS: ClassSession[] = [
     endTime: "20:30",
     moduleId: "ml",
     streamUrls: {
+      M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1796059893328?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1796059893328&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1796059893328",
       M12: "https://teams.microsoft.com/meet/3814485093931008",
     },
   },

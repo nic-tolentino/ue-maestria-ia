@@ -481,18 +481,14 @@ export function classifySharedUrl(rawUrl: string): SharedUrlKind {
       return path.includes("/rec/") ? "recording" : "meeting";
     }
 
-    // Microsoft Teams: live meeting rooms vs. channel messages/files
+    // Microsoft Teams: live rooms (/meet/, /l/meetup-join/) and channel meetings (/l/message/)
     if (
       host === "teams.microsoft.com" ||
       host.endsWith(".teams.microsoft.com") ||
       host === "teams.live.com" ||
       host.endsWith(".teams.live.com")
     ) {
-      if (
-        path.startsWith("/l/message/") ||
-        path.startsWith("/l/channel/") ||
-        path.startsWith("/l/file/")
-      ) {
+      if (path.startsWith("/l/file/")) {
         return "other";
       }
       return "meeting";
