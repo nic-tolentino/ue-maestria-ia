@@ -210,6 +210,21 @@ export const SESSIONS: ClassSession[] = [
     notesEn:
       "The Student Portal lists Machine Learning in this Tuesday slot; the Cloud Certifications track runs on Tuesdays through Apr 20.",
   },
+  {
+    id: "2026-12-01-steam",
+    date: "2026-12-01",
+    startTime: "19:00",
+    endTime: "20:00",
+    moduleId: "aula-tutor",
+    title: "Aula Abierta STEAM OL · Cómo potenciar tu Marca Personal",
+    titleEn: "Open STEAM Session · How to Boost Your Personal Brand",
+    meetingUrl:
+      "https://events.teams.microsoft.com/event/a4c318c4-88e7-421c-84df-6ccaadbab484@cfab0009-84b7-4397-a0f8-f77cdf1579c1",
+    notesEs:
+      "Ponente: Ángel Ruiz Pérez (aviso de David Garde · M11 y M12). Cómo potenciar tu Marca Personal, identificar aquello que te diferencia como profesional y generar nuevas oportunidades, contactos y colaboraciones. Horario Bogotá / Quito / Lima: 13:00–14:00. La sesión quedará grabada para su consulta posterior (coincide con la clase de Certificación AWS).",
+    notesEn:
+      "Speaker: Ángel Ruiz Pérez (announced by David Garde · M11 & M12). How to strengthen your Personal Brand, stand out professionally, and unlock new opportunities, contacts, and collaborations. Bogotá / Quito / Lima time: 13:00–14:00. The session will be recorded for later viewing (overlaps with the Tuesday AWS Cert class).",
+  },
   { id: "2026-12-03-thu", date: "2026-12-03", startTime: "18:30", endTime: "21:30", moduleId: "ml" },
 
   // Note: Mon Dec 7 & Tue Dec 8 skipped (Puente de la Constitución / Inmaculada)
