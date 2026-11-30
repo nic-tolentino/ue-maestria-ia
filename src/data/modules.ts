@@ -468,6 +468,7 @@ export const MODULES: ModuleInfo[] = [
       },
     ],
     streamUrls: {
+      M11: "https://teams.microsoft.com/meet/3350679196206946",
       M12: "https://teams.microsoft.com/meet/3113043422135988",
     },
   },

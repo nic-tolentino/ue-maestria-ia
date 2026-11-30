@@ -481,12 +481,25 @@ export function classifySharedUrl(rawUrl: string): SharedUrlKind {
       return path.includes("/rec/") ? "recording" : "meeting";
     }
 
-    // Live video conferencing rooms
+    // Microsoft Teams: live meeting rooms vs. channel messages/files
     if (
       host === "teams.microsoft.com" ||
       host.endsWith(".teams.microsoft.com") ||
       host === "teams.live.com" ||
-      host.endsWith(".teams.live.com") ||
+      host.endsWith(".teams.live.com")
+    ) {
+      if (
+        path.startsWith("/l/message/") ||
+        path.startsWith("/l/channel/") ||
+        path.startsWith("/l/file/")
+      ) {
+        return "other";
+      }
+      return "meeting";
+    }
+
+    // Other live video conferencing rooms
+    if (
       host === "meet.google.com" ||
       host === "meet.jit.si" ||
       host === "webex.com" ||
@@ -532,19 +545,32 @@ export function classifySharedUrl(rawUrl: string): SharedUrlKind {
 }
 
 /**
- * Infer M11 vs M12 when a UE SharePoint/Teams URL path unambiguously embeds a stream code
- * (for example `/sites/2026PBMY001102M1201/...` -> `M12`, or `.../M11/...` -> `M11`).
- * Only inspects the decoded pathname (never random query tokens). Returns null if ambiguous.
+ * Infer M11 vs M12 when a UE SharePoint/Teams URL unambiguously embeds a stream code
+ * (e.g. `/sites/2026PBMY001102M1201/...` -> `M12`, or Teams `teamName=...2026PBMY001102M1101...` -> `M11`).
+ * Only inspects the decoded pathname (and `teamName` on Teams URLs) — never random query tokens.
  */
 export function inferStreamFromUrl(rawUrl: string): Stream | null {
   try {
     const parsed = new URL(rawUrl);
-    const decodedPath = decodeURIComponent(parsed.pathname);
+    const host = parsed.hostname.toLowerCase();
+    const isTeams =
+      host === "teams.microsoft.com" ||
+      host.endsWith(".teams.microsoft.com") ||
+      host === "teams.live.com" ||
+      host.endsWith(".teams.live.com");
+
+    const parts = [decodeURIComponent(parsed.pathname)];
+    if (isTeams) {
+      const teamName = parsed.searchParams.get("teamName");
+      if (teamName) parts.push(teamName);
+    }
+    const haystack = parts.join(" ");
+
     const hasM11 = /(?:^|[^A-Z0-9]|20\d{2}[A-Z0-9]*?)M11(?:\d{2})?(?=$|[^A-Z0-9])/i.test(
-      decodedPath,
+      haystack,
     );
     const hasM12 = /(?:^|[^A-Z0-9]|20\d{2}[A-Z0-9]*?)M12(?:\d{2})?(?=$|[^A-Z0-9])/i.test(
-      decodedPath,
+      haystack,
     );
     if (hasM11 && !hasM12) return "M11";
     if (hasM12 && !hasM11) return "M12";
