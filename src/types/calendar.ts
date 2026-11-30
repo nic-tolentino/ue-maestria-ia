@@ -25,10 +25,15 @@ export interface StreamUrlMap {
   M12?: string;
 }
 
+export type SharedUrlKind = "meeting" | "recording" | "other";
+
 export interface RecordingLink {
   url: string;
   labelEs?: string;
   labelEn?: string;
+  source?: "session" | "student";
+  sharedBy?: string;
+  sharedAt?: string;
 }
 
 export type StreamRecordingValue = string | RecordingLink[];

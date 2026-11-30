@@ -335,7 +335,7 @@ export function WeekView({
                           )}
 
                           {streamsToShow.flatMap((stream) =>
-                            resolveRecordings(session, stream).map(
+                            resolveRecordings(session, stream, sc).map(
                               (rec, idx) => {
                                 const partLabel =
                                   locale === "en"

@@ -213,7 +213,14 @@ export function MonthView({
                     streamFilter === "ALL"
                       ? (["M11", "M12"] as Stream[])
                       : [streamFilter]
-                  ).some((st) => resolveRecordings(session, st).length > 0);
+                  ).some(
+                    (st) =>
+                      resolveRecordings(
+                        session,
+                        st,
+                        commentsBySession[session.id] ?? [],
+                      ).length > 0,
+                  );
                   const label =
                     locale === "en"
                       ? session.titleEn ||

@@ -198,7 +198,7 @@ export function AgendaView({
           )}
 
           {streamsToShow.flatMap((stream) =>
-            resolveRecordings(session, stream).map((rec, idx) => {
+            resolveRecordings(session, stream, sc).map((rec, idx) => {
               const partLabel =
                 locale === "en"
                   ? rec.labelEn || rec.labelEs

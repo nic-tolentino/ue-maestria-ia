@@ -1,13 +1,15 @@
 # Máster en IA · Portal / Hub (UE Valencia · 2026–27)
 
+**Live site:** [https://ue-maestria-ia-three.vercel.app/](https://ue-maestria-ia-three.vercel.app/)
+
 Bilingual (**ES / EN**) student hub with live class calendar, Microsoft Teams link directory, video recordings archive, official Teaching Guide PDFs, syllabus & bibliography, and private grade tracker for the online Master's in AI at Universidad Europea de Valencia (**M11 & M12** streams).
 
 ## Features
 
-- **Top-level Calendar + Course & Units navigation** — Calendar (`Week` default, `Month`, `Agenda`) and **Course & Units** (`Guides & Grades`) right in the sticky header, with shareable deep links (`/?session=...` and `/?view=course&unit=...`).
+- **Top-level Calendar + Course & Units + People navigation** — Calendar (`Week` default, `Month`, `Agenda`), **Course & Units**, and **People** right in the sticky header, with shareable deep links (`/?session=...`, `/?view=course&unit=...`, `/?view=people`).
 - **Today / Up Next Hero** — live status, Madrid time + automatic local timezone conversion, professor names (M11 & M12), recurring Teams join button, direct jump to the active unit's guide, and clickable upcoming assignment deadlines.
 - **Course & Units (`Curso y Asignaturas`) Hub** — all modules in chronological study order (Aula Tutor, 1st Semester, Cloud Certifications AWS/Azure, 2nd Semester, TFM), direct Canvas links, official Teaching Guide PDFs (`/guides/*.pdf`), bilingual syllabus topics, bibliography, and a **private personal grade tracker** stored only in `localStorage`.
-- **Low-friction Student Comments** — name-only posting, M11 / M12 / Both stream tags, automatic Teams link detection, upvotes, and reporting (auto-hides after 3 reports).
+- **Low-friction Student Comments** — name-only posting, M11 / M12 / Both stream tags, automatic classification of Teams/Zoom rooms vs. SharePoint recordings (with automatic UI fallback when no hardcoded link is set), automatic stripping of Teams/Zoom meeting passcodes (`?p=...` / `?pwd=...`), upvotes, and reporting (auto-hides after 3 reports).
 - **Instant Phone Notifications (`ntfy.sh`)** — normal push on new comments, **urgent** push on reported comments with tap-to-open buttons straight to `/admin` or the exact class session.
 - **Dedicated Admin Dashboard (`/admin`)** — protected by `ADMIN_SECRET`, with a **Reports Triage Queue** (reason, timestamp, reporter details, target comment) and a **Chronological All-Comments Feed** across every session, with search, filters, 1-tap Pin/Unpin, Clear reports, and 2-tap Delete.
 - **Calendar Subscription (`.ics`)** — stream-specific RFC 5545 feed at `/api/calendar.ics?stream=M12` (or `M11`) with 24h reminders for assignments.
@@ -61,7 +63,7 @@ Open [http://localhost:3000](http://localhost:3000) (or [http://localhost:3000/a
 2. Tap **+** to subscribe to a hard-to-guess private topic name, e.g. `ue-ia-alerts-8k3m9p2x`.
 3. In Vercel → **Settings → Environment Variables**, add:
    - `NTFY_TOPIC` = `ue-ia-alerts-8k3m9p2x`
-   - *(Optional)* `NEXT_PUBLIC_SITE_URL` = `https://your-site.vercel.app` *(Vercel's production URL is also auto-detected if omitted)*
+   - *(Optional)* `NEXT_PUBLIC_SITE_URL` = `https://ue-maestria-ia-three.vercel.app` *(Vercel's production URL is also auto-detected if omitted)*
 4. Whenever a student posts a comment or reports spam, you'll get a push notification on your phone. Reported alerts open `/admin` directly for one-tap triage.
 
 ### 3. Enable Organizer Admin Moderation

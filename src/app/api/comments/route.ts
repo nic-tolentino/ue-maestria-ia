@@ -4,6 +4,7 @@ import { notifyNewComment } from "@/lib/notifications";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
   extractFirstUrl,
+  inferStreamFromUrl,
   sanitizeHttpUrl,
   stripMeetingPasscodesFromText,
 } from "@/lib/schedule";
@@ -79,13 +80,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // If the user left group as BOTH but pasted a stream-specific UE URL (e.g. ...M1201...), narrow it automatically
+    const inferredStream =
+      stream === "BOTH" && sharedUrl ? inferStreamFromUrl(sharedUrl) : null;
+    const effectiveStream: CommentStream = inferredStream ?? stream;
+
     const body =
       scrubbedBody || (sharedUrl ? `Shared class link: ${sharedUrl}` : "");
 
     const comment = await createComment({
       sessionId,
       authorName,
-      stream,
+      stream: effectiveStream,
       body,
       sharedUrl,
     });

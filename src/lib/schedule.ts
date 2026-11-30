@@ -2,11 +2,13 @@ import { getModule } from "@/data/modules";
 import type {
   Assignment,
   ClassSession,
+  CommentStream,
   Locale,
   Milestone,
   RecordingLink,
   ResolvedMeetingLink,
   SessionComment,
+  SharedUrlKind,
   Stream,
   StreamFilter,
   StreamRecordingValue,
@@ -256,19 +258,21 @@ export function resolveMeetingLink(
     };
   }
 
-  // Fallback to student-shared URLs from comments (skip comments with >= 3 reports)
+  // Fallback to student-shared MEETING URLs from comments (skip comments with >= 3 reports)
   const candidates = sessionComments
-    .filter(
-      (c) =>
-        Boolean(c.sharedUrl) &&
-        c.reportCount < 3 &&
-        (c.stream === stream || c.stream === "BOTH"),
-    )
+    .filter((c) => {
+      if (!c.sharedUrl || c.reportCount >= 3) return false;
+      if (classifySharedUrl(c.sharedUrl) !== "meeting") return false;
+      const effectiveStream = resolveEffectiveCommentStream(c);
+      return effectiveStream === stream || effectiveStream === "BOTH";
+    })
     .sort((a, b) => {
-      // Exact stream match preferred over BOTH if pinned or tied
       if ((a.isPinned ? 1 : 0) !== (b.isPinned ? 1 : 0)) {
         return (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0);
       }
+      const aExact = resolveEffectiveCommentStream(a) === stream ? 1 : 0;
+      const bExact = resolveEffectiveCommentStream(b) === stream ? 1 : 0;
+      if (aExact !== bExact) return bExact - aExact;
       if (b.upvotes !== a.upvotes) return b.upvotes - a.upvotes;
       return b.createdAt.localeCompare(a.createdAt);
     });
@@ -277,7 +281,7 @@ export function resolveMeetingLink(
     return {
       url: stripMeetingPasscodesFromUrl(candidates[0].sharedUrl),
       source: "student",
-      stream: candidates[0].stream,
+      stream: resolveEffectiveCommentStream(candidates[0]),
       sharedBy: candidates[0].authorName,
       sharedAt: candidates[0].createdAt,
       upvotes: candidates[0].upvotes,
@@ -289,17 +293,67 @@ export function resolveMeetingLink(
 
 function normalizeRecordings(value?: StreamRecordingValue): RecordingLink[] {
   if (!value) return [];
-  if (typeof value === "string") return [{ url: value }];
-  return value;
+  if (typeof value === "string") return [{ url: value, source: "session" }];
+  return value.map((item) => ({ ...item, source: item.source ?? "session" }));
 }
 
+/**
+ * Resolve recordings for a session + stream (M11 or M12).
+ * Priority:
+ *  1. Hardcoded stream-specific recording(s) (`session.recordingUrls[stream]`)
+ *  2. Hardcoded shared recording(s) (`session.recordingUrl`)
+ *  3. Student-shared recording link(s) from non-hidden comments matching stream or BOTH
+ *     (all unique pinned recording comments if any are pinned, otherwise the single top-ranked one)
+ */
 export function resolveRecordings(
   session: ClassSession,
   stream: Stream,
+  sessionComments: SessionComment[] = [],
 ): RecordingLink[] {
   const streamVal = session.recordingUrls?.[stream];
   if (streamVal) return normalizeRecordings(streamVal);
-  return normalizeRecordings(session.recordingUrl);
+  const sharedVal = normalizeRecordings(session.recordingUrl);
+  if (sharedVal.length > 0) return sharedVal;
+
+  const candidates = sessionComments
+    .filter((c) => {
+      if (!c.sharedUrl || c.reportCount >= 3) return false;
+      if (classifySharedUrl(c.sharedUrl) !== "recording") return false;
+      const effectiveStream = resolveEffectiveCommentStream(c);
+      return effectiveStream === stream || effectiveStream === "BOTH";
+    })
+    .sort((a, b) => {
+      if ((a.isPinned ? 1 : 0) !== (b.isPinned ? 1 : 0)) {
+        return (b.isPinned ? 1 : 0) - (a.isPinned ? 1 : 0);
+      }
+      const aExact = resolveEffectiveCommentStream(a) === stream ? 1 : 0;
+      const bExact = resolveEffectiveCommentStream(b) === stream ? 1 : 0;
+      if (aExact !== bExact) return bExact - aExact;
+      if (b.upvotes !== a.upvotes) return b.upvotes - a.upvotes;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+
+  if (candidates.length === 0) return [];
+
+  const pinned = candidates.filter((c) => c.isPinned);
+  const chosen = pinned.length > 0 ? pinned : [candidates[0]];
+  const seenUrls = new Set<string>();
+  const results: RecordingLink[] = [];
+
+  for (const c of chosen) {
+    if (!c.sharedUrl) continue;
+    const cleanUrl = stripMeetingPasscodesFromUrl(c.sharedUrl);
+    if (seenUrls.has(cleanUrl)) continue;
+    seenUrls.add(cleanUrl);
+    results.push({
+      url: cleanUrl,
+      source: "student",
+      sharedBy: c.authorName,
+      sharedAt: c.createdAt,
+    });
+  }
+
+  return results;
 }
 
 /** Build a Monday-first 6x7 (or 5x7) calendar grid of YYYY-MM-DD cells */
@@ -405,6 +459,114 @@ export function getUpcomingAssignments(
 
 const TEAMS_PASSCODE_PARAMS = new Set(["p", "passcode", "pwd", "password"]);
 const ZOOM_PASSCODE_PARAMS = new Set(["pwd", "passcode", "password"]);
+
+/**
+ * Classify a shared URL so student comments can automatically populate
+ * either the "Join Teams" button (`meeting`) or the "Watch Recording" button (`recording`),
+ * without random resource links (`other`) hijacking either slot.
+ */
+export function classifySharedUrl(rawUrl: string): SharedUrlKind {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    const path = decodeURIComponent(parsed.pathname).toLowerCase();
+
+    // Zoom recordings live under /rec/ while live rooms are /j/ or /wc/
+    if (
+      host === "zoom.us" ||
+      host.endsWith(".zoom.us") ||
+      host === "zoom.com" ||
+      host.endsWith(".zoom.com")
+    ) {
+      return path.includes("/rec/") ? "recording" : "meeting";
+    }
+
+    // Live video conferencing rooms
+    if (
+      host === "teams.microsoft.com" ||
+      host.endsWith(".teams.microsoft.com") ||
+      host === "teams.live.com" ||
+      host.endsWith(".teams.live.com") ||
+      host === "meet.google.com" ||
+      host === "meet.jit.si" ||
+      host === "webex.com" ||
+      host.endsWith(".webex.com")
+    ) {
+      return "meeting";
+    }
+
+    // SharePoint recordings (UE stores class videos & recording folders on univeuropeaes.sharepoint.com)
+    if (host === "sharepoint.com" || host.endsWith(".sharepoint.com")) {
+      const looksLikeRecording =
+        path.includes("/:v:/") ||
+        path.includes("/:f:/") ||
+        path.includes("/recordings") ||
+        path.includes("/grabaciones") ||
+        path.includes("recording") ||
+        path.includes("grabacion") ||
+        path.includes("grabación") ||
+        /\.(mp4|mov|webm|mkv)$/i.test(path);
+      return looksLikeRecording ? "recording" : "other";
+    }
+
+    // Dedicated video / recording hosts
+    if (
+      host === "microsoftstream.com" ||
+      host.endsWith(".microsoftstream.com") ||
+      host === "youtube.com" ||
+      host.endsWith(".youtube.com") ||
+      host === "youtu.be" ||
+      host === "vimeo.com" ||
+      host.endsWith(".vimeo.com") ||
+      host === "loom.com" ||
+      host.endsWith(".loom.com") ||
+      host.includes("panopto.")
+    ) {
+      return "recording";
+    }
+
+    return "other";
+  } catch {
+    return "other";
+  }
+}
+
+/**
+ * Infer M11 vs M12 when a UE SharePoint/Teams URL path unambiguously embeds a stream code
+ * (for example `/sites/2026PBMY001102M1201/...` -> `M12`, or `.../M11/...` -> `M11`).
+ * Only inspects the decoded pathname (never random query tokens). Returns null if ambiguous.
+ */
+export function inferStreamFromUrl(rawUrl: string): Stream | null {
+  try {
+    const parsed = new URL(rawUrl);
+    const decodedPath = decodeURIComponent(parsed.pathname);
+    const hasM11 = /(?:^|[^A-Z0-9]|20\d{2}[A-Z0-9]*?)M11(?:\d{2})?(?=$|[^A-Z0-9])/i.test(
+      decodedPath,
+    );
+    const hasM12 = /(?:^|[^A-Z0-9]|20\d{2}[A-Z0-9]*?)M12(?:\d{2})?(?=$|[^A-Z0-9])/i.test(
+      decodedPath,
+    );
+    if (hasM11 && !hasM12) return "M11";
+    if (hasM12 && !hasM11) return "M12";
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve which stream a comment applies to: trusts explicit `M11`/`M12` tags,
+ * and narrows `BOTH` when the shared URL itself clearly identifies M11 or M12.
+ */
+export function resolveEffectiveCommentStream(
+  comment: Pick<SessionComment, "stream" | "sharedUrl">,
+): CommentStream {
+  if (comment.stream === "BOTH" && comment.sharedUrl) {
+    const inferred = inferStreamFromUrl(comment.sharedUrl);
+    if (inferred) return inferred;
+  }
+  return comment.stream;
+}
 
 /**
  * Strip embedded meeting passcodes (e.g. Teams `?p=...`, Zoom `?pwd=...`)

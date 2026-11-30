@@ -170,10 +170,12 @@ export const TRANSLATIONS = {
     formMessage: "Comentario",
     formMessagePlaceholder:
       "Ej. El profesor dijo que empezamos a las 18:45, o pega aquí el enlace de Teams...",
-    formUrlOptional: "Enlace de Teams / videollamada (opcional)",
-    formUrlPlaceholder: "https://teams.microsoft.com/...",
+    formUrlOptional: "Enlace de Teams o grabación (opcional)",
+    formUrlPlaceholder: "https://teams.microsoft.com/... o enlace de SharePoint",
     formUrlPrivacyHint:
-      "Por seguridad, los códigos de acceso (?p=...) de Teams/Zoom se eliminan automáticamente.",
+      "Por seguridad, los códigos de acceso (?p=...) de Teams/Zoom se eliminan automáticamente. Las grabaciones y enlaces de sala se muestran en la clase si no hay uno fijo.",
+    sharedUrlMeetingBadge: "Videollamada",
+    sharedUrlRecordingBadge: "Grabación",
     formSubmit: "Publicar comentario",
     formSubmitting: "Publicando...",
     formErrorName: "Por favor, escribe tu nombre.",
@@ -393,10 +395,12 @@ export const TRANSLATIONS = {
     formMessage: "Comment",
     formMessagePlaceholder:
       "e.g. Prof said we're starting at 18:45, or paste today's Teams link here...",
-    formUrlOptional: "Teams / video link (optional)",
-    formUrlPlaceholder: "https://teams.microsoft.com/...",
+    formUrlOptional: "Teams or recording link (optional)",
+    formUrlPlaceholder: "https://teams.microsoft.com/... or SharePoint link",
     formUrlPrivacyHint:
-      "For privacy, Teams/Zoom meeting passcodes (?p=...) are stripped automatically.",
+      "For privacy, Teams/Zoom passcodes (?p=...) are stripped automatically. Shared meeting rooms & recordings appear on the class card when no default is set.",
+    sharedUrlMeetingBadge: "Meeting room",
+    sharedUrlRecordingBadge: "Recording",
     formSubmit: "Post comment",
     formSubmitting: "Posting...",
     formErrorName: "Please enter your name.",

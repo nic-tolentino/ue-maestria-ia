@@ -175,7 +175,7 @@ export function SessionDrawer({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {orderedStreams.map((stream) => {
               const link = resolveMeetingLink(session, stream, comments);
-              const recordings = resolveRecordings(session, stream);
+              const recordings = resolveRecordings(session, stream, comments);
               const isPreferred = streamFilter === stream;
               const professor = mod.professors?.[stream];
 
@@ -239,20 +239,26 @@ export function SessionDrawer({
                             ? rec.labelEn || rec.labelEs
                             : rec.labelEs || rec.labelEn;
                         return (
-                          <a
-                            key={`${stream}-rec-${idx}`}
-                            href={rec.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
-                          >
-                            <PlayCircle className="h-3.5 w-3.5 shrink-0" />
-                            <span>
-                              {t.watchRecording}
-                              {partLabel ? ` · ${partLabel}` : ""} ({stream})
-                            </span>
-                            <ExternalLink className="h-3 w-3 shrink-0" />
-                          </a>
+                          <div key={`${stream}-rec-${idx}`}>
+                            <a
+                              href={rec.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100"
+                            >
+                              <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {t.watchRecording}
+                                {partLabel ? ` · ${partLabel}` : ""} ({stream})
+                              </span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </a>
+                            {rec.source === "student" && rec.sharedBy && (
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                {t.linkSourceStudent} {rec.sharedBy}
+                              </p>
+                            )}
+                          </div>
                         );
                       })}
                     </div>

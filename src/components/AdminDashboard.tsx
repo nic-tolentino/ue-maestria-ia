@@ -17,17 +17,23 @@ import {
   LogOut,
   MessageSquare,
   Pin,
+  PlayCircle,
   RefreshCw,
   Search,
   ShieldCheck,
   ThumbsUp,
   Trash2,
+  Video,
 } from "lucide-react";
 import { getModule, getModuleShortName, MODULE_COLORS } from "@/data/modules";
 import { SESSIONS } from "@/data/sessions";
 import type { AdminModerationData, AdminReportItem } from "@/lib/comments-store";
 import { getTranslations } from "@/lib/i18n";
-import { formatDateHeading, formatRelativeTime } from "@/lib/schedule";
+import {
+  classifySharedUrl,
+  formatDateHeading,
+  formatRelativeTime,
+} from "@/lib/schedule";
 import type { Locale, SessionComment } from "@/types/calendar";
 import { StreamBadge } from "./StreamBadge";
 
@@ -807,20 +813,45 @@ export function AdminDashboard() {
                           {comment.body}
                         </p>
 
-                        {comment.sharedUrl && (
-                          <a
-                            href={comment.sharedUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                          >
-                            <Link2 className="h-3.5 w-3.5 shrink-0" />
-                            <span className="truncate">
-                              {comment.sharedUrl}
-                            </span>
-                            <ExternalLink className="h-3 w-3 shrink-0" />
-                          </a>
-                        )}
+                        {comment.sharedUrl &&
+                          (() => {
+                            const kind = classifySharedUrl(comment.sharedUrl);
+                            const isRecording = kind === "recording";
+                            const isMeeting = kind === "meeting";
+                            return (
+                              <a
+                                href={comment.sharedUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                  isRecording
+                                    ? "border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100"
+                                    : isMeeting
+                                      ? "border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100"
+                                      : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                                }`}
+                              >
+                                {isRecording ? (
+                                  <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                                ) : isMeeting ? (
+                                  <Video className="h-3.5 w-3.5 shrink-0" />
+                                ) : (
+                                  <Link2 className="h-3.5 w-3.5 shrink-0" />
+                                )}
+                                {(isRecording || isMeeting) && (
+                                  <span className="shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold">
+                                    {isRecording
+                                      ? t.sharedUrlRecordingBadge
+                                      : t.sharedUrlMeetingBadge}
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  {comment.sharedUrl}
+                                </span>
+                                <ExternalLink className="h-3 w-3 shrink-0" />
+                              </a>
+                            );
+                          })()}
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-2.5">
                           <span className="text-xs font-medium text-slate-500">
@@ -988,18 +1019,45 @@ export function AdminDashboard() {
                         {comment.body}
                       </p>
 
-                      {comment.sharedUrl && (
-                        <a
-                          href={comment.sharedUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
-                        >
-                          <Link2 className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">{comment.sharedUrl}</span>
-                          <ExternalLink className="h-3 w-3 shrink-0" />
-                        </a>
-                      )}
+                      {comment.sharedUrl &&
+                        (() => {
+                          const kind = classifySharedUrl(comment.sharedUrl);
+                          const isRecording = kind === "recording";
+                          const isMeeting = kind === "meeting";
+                          return (
+                            <a
+                              href={comment.sharedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={`mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${
+                                isRecording
+                                  ? "border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100"
+                                  : isMeeting
+                                    ? "border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                              }`}
+                            >
+                              {isRecording ? (
+                                <PlayCircle className="h-3.5 w-3.5 shrink-0" />
+                              ) : isMeeting ? (
+                                <Video className="h-3.5 w-3.5 shrink-0" />
+                              ) : (
+                                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                              )}
+                              {(isRecording || isMeeting) && (
+                                <span className="shrink-0 rounded bg-white/80 px-1.5 py-0.5 text-[10px] font-bold">
+                                  {isRecording
+                                    ? t.sharedUrlRecordingBadge
+                                    : t.sharedUrlMeetingBadge}
+                                </span>
+                              )}
+                              <span className="truncate">
+                                {comment.sharedUrl}
+                              </span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </a>
+                          );
+                        })()}
 
                       {itemReports.length > 0 && (
                         <div className="mt-2.5 space-y-1 rounded-xl border border-rose-200/80 bg-rose-50/70 p-2.5">

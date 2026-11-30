@@ -7,13 +7,19 @@ import {
   Flag,
   Link2,
   Pin,
+  PlayCircle,
   Send,
   ShieldCheck,
   ThumbsUp,
   Trash2,
+  Video,
 } from "lucide-react";
 import { getTranslations } from "@/lib/i18n";
-import { formatRelativeTime } from "@/lib/schedule";
+import {
+  classifySharedUrl,
+  formatRelativeTime,
+  inferStreamFromUrl,
+} from "@/lib/schedule";
 import type {
   CommentStream,
   Locale,
@@ -453,23 +459,48 @@ export function CommentThread({
                   {comment.body}
                 </p>
 
-                {comment.sharedUrl && (
-                  <a
-                    href={comment.sharedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100"
-                  >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <Link2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
-                      <span className="truncate">{comment.sharedUrl}</span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1">
-                      {t.openLink}
-                      <ExternalLink className="h-3 w-3" />
-                    </span>
-                  </a>
-                )}
+                {comment.sharedUrl &&
+                  (() => {
+                    const kind = classifySharedUrl(comment.sharedUrl);
+                    const isRecording = kind === "recording";
+                    const isMeeting = kind === "meeting";
+                    return (
+                      <a
+                        href={comment.sharedUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={`mt-2.5 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                          isRecording
+                            ? "border-rose-200 bg-rose-50 text-rose-900 hover:bg-rose-100"
+                            : isMeeting
+                              ? "border-indigo-200 bg-indigo-50 text-indigo-900 hover:bg-indigo-100"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+                        }`}
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {isRecording ? (
+                            <PlayCircle className="h-3.5 w-3.5 shrink-0 text-rose-700" />
+                          ) : isMeeting ? (
+                            <Video className="h-3.5 w-3.5 shrink-0 text-indigo-700" />
+                          ) : (
+                            <Link2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                          )}
+                          {(isRecording || isMeeting) && (
+                            <span className="shrink-0 rounded-md bg-white/80 px-1.5 py-0.5 text-[10px] font-bold">
+                              {isRecording
+                                ? t.sharedUrlRecordingBadge
+                                : t.sharedUrlMeetingBadge}
+                            </span>
+                          )}
+                          <span className="truncate">{comment.sharedUrl}</span>
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          {t.openLink}
+                          <ExternalLink className="h-3 w-3" />
+                        </span>
+                      </a>
+                    );
+                  })()}
 
                 {/* Actions: Upvote + Report + Admin Moderation */}
                 <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
@@ -699,7 +730,14 @@ export function CommentThread({
           <input
             type="url"
             value={sharedUrl}
-            onChange={(e) => setSharedUrl(e.target.value)}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setSharedUrl(nextVal);
+              if (postStream === "BOTH") {
+                const inferred = inferStreamFromUrl(nextVal);
+                if (inferred) setPostStream(inferred);
+              }
+            }}
             placeholder={t.formUrlPlaceholder}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-slate-400 focus:outline-none"
           />

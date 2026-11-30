@@ -1,3 +1,4 @@
+import { classifySharedUrl } from "@/lib/schedule";
 import type { ReportReason, SessionComment } from "@/types/calendar";
 
 interface NotifyPayload {
@@ -126,6 +127,15 @@ function buildAdminUrl(): string | undefined {
 }
 
 export async function notifyNewComment(comment: SessionComment): Promise<void> {
+  const urlKind = comment.sharedUrl
+    ? classifySharedUrl(comment.sharedUrl)
+    : null;
+  const kindLabel =
+    urlKind === "recording"
+      ? " [Recording]"
+      : urlKind === "meeting"
+        ? " [Meeting link]"
+        : "";
   const linkNote = comment.sharedUrl ? `\nLink: ${comment.sharedUrl}` : "";
   const sessionUrl = buildSessionUrl(comment.sessionId);
   const adminUrl = buildAdminUrl();
@@ -136,11 +146,20 @@ export async function notifyNewComment(comment: SessionComment): Promise<void> {
     .filter(Boolean)
     .join("; ");
 
+  const tags =
+    urlKind === "recording"
+      ? ["movie_camera", "link"]
+      : urlKind === "meeting"
+        ? ["video_camera", "link"]
+        : comment.sharedUrl
+          ? ["link", "speech_balloon"]
+          : ["speech_balloon"];
+
   await dispatchNotification({
-    title: `New comment [${comment.stream}] · ${comment.sessionId}`,
+    title: `New comment [${comment.stream}]${kindLabel} · ${comment.sessionId}`,
     message: `${comment.authorName}: ${comment.body}${linkNote}`,
     priority: "default",
-    tags: comment.sharedUrl ? ["link", "speech_balloon"] : ["speech_balloon"],
+    tags,
     clickUrl: sessionUrl,
     actions: actions || undefined,
   });
