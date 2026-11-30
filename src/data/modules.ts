@@ -467,8 +467,11 @@ export const MODULES: ModuleInfo[] = [
         dueDateLabelEn: "Apr 10–11, 2027 (1st Semester Exams)",
       },
     ],
-    // ML creates a new Teams meeting per session rather than reusing a recurring room
-    streamUrls: {},
+    // Permanent Teams General channel links (each class starts a live channel meeting at 18:30; requires UE login, no passcode)
+    streamUrls: {
+      M11: "https://teams.microsoft.com/l/channel/19%3A2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1%40thread.tacv2/General?groupId=cce051c2-aa80-43b6-9035-729375b08764&tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1",
+      M12: "https://teams.microsoft.com/l/channel/19%3Al_6ZjVZNLHWm18HQIxWYT9L38NtYL0jnm9bO1TU0WNo1%40thread.tacv2/General?groupId=d10c0e98-b029-4804-b199-1324e0e43f3b&tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1",
+    },
   },
   {
     id: "deep-learning",
