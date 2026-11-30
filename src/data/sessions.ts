@@ -179,6 +179,7 @@ export const SESSIONS: ClassSession[] = [
           labelEn: "Teams",
         },
       ],
+      M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Primera%20Sesion-20261126_183350-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w7aa681eda7af495ea0b1d7570e924393&csf=1&web=1&e=n9e2BZ",
     },
   },
   {
@@ -209,6 +210,7 @@ export const SESSIONS: ClassSession[] = [
           labelEn: "Teams",
         },
       ],
+      M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Reuni%C3%B3n%20en%20General-20261130_183048-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w3bde1f1e5aa04db3abbb7545bd438930&csf=1&web=1&e=QjxLE6",
     },
   },
 
