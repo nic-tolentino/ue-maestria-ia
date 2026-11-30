@@ -1070,7 +1070,7 @@ export function UnitsView({
                                         ? `${t.recordingShort} · ${partLabel}`
                                         : t.recordingShort}
                                       {streamFilter === "ALL"
-                                        ? ` (${stream})`
+                                        ? ` ${stream}`
                                         : ""}
                                     </span>
                                   </a>

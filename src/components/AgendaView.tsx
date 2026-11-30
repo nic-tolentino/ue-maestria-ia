@@ -216,7 +216,7 @@ export function AgendaView({
                     {partLabel
                       ? `${t.recordingShort} · ${partLabel}`
                       : t.recordingShort}
-                    {streamFilter === "ALL" ? ` (${stream})` : ""}
+                    {streamFilter === "ALL" ? ` ${stream}` : ""}
                   </span>
                 </a>
               );

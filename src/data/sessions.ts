@@ -143,13 +143,7 @@ export const SESSIONS: ClassSession[] = [
     endTime: "20:30",
     moduleId: "ml",
     recordingUrls: {
-      M11: [
-        {
-          url: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795454948001?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795454948001&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795454948001",
-          labelEs: "Teams",
-          labelEn: "Teams",
-        },
-      ],
+      M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795454948001?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795454948001&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795454948001",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Primera%20Sesion-20261123_183043-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w690e960fd8be4ee6aca88234577c2c96&csf=1&web=1&e=jl5sXo",
     },
   },
@@ -172,13 +166,7 @@ export const SESSIONS: ClassSession[] = [
     endTime: "21:30",
     moduleId: "ml",
     recordingUrls: {
-      M11: [
-        {
-          url: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795714217948?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795714217948&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795714217948",
-          labelEs: "Teams",
-          labelEn: "Teams",
-        },
-      ],
+      M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795714217948?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795714217948&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795714217948",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Primera%20Sesion-20261126_183350-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w7aa681eda7af495ea0b1d7570e924393&csf=1&web=1&e=n9e2BZ",
     },
   },
@@ -203,13 +191,7 @@ export const SESSIONS: ClassSession[] = [
     endTime: "20:30",
     moduleId: "ml",
     recordingUrls: {
-      M11: [
-        {
-          url: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1796059893328?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1796059893328&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1796059893328",
-          labelEs: "Teams",
-          labelEn: "Teams",
-        },
-      ],
+      M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1796059893328?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1796059893328&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1796059893328",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Reuni%C3%B3n%20en%20General-20261130_183048-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w3bde1f1e5aa04db3abbb7545bd438930&csf=1&web=1&e=QjxLE6",
     },
   },
