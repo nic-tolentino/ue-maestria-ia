@@ -27,33 +27,6 @@ export interface StreamUrlMap {
 
 export type SharedUrlKind = "meeting" | "recording" | "other";
 
-export interface SessionSummaryPoint {
-  text: string;
-  subpoints?: string[];
-}
-
-export interface SessionSummaryTopic {
-  title: string;
-  tag?: string;
-  points: Array<string | SessionSummaryPoint>;
-}
-
-export interface SessionSummaryResource {
-  label: string;
-  url: string;
-}
-
-export interface SessionSummary {
-  sessionId: string;
-  /** Which stream's recording the summary was produced from */
-  stream: Stream;
-  oneLiner: string;
-  topics: SessionSummaryTopic[];
-  nextStepsTitle?: string;
-  nextSteps: string[];
-  resources: SessionSummaryResource[];
-}
-
 export interface RecordingLink {
   url: string;
   labelEs?: string;

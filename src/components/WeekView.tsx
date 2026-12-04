@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Clock,
   ExternalLink,
-  FileText,
   GraduationCap,
   Link2Off,
   MessageSquare,
@@ -16,7 +15,6 @@ import {
 import { ASSIGNMENTS } from "@/data/assignments";
 import { MILESTONES } from "@/data/milestones";
 import { getModule, MODULE_COLORS } from "@/data/modules";
-import { getSessionSummary } from "@/data/session-summaries";
 import { getTranslations } from "@/lib/i18n";
 import {
   addDays,
@@ -363,23 +361,6 @@ export function WeekView({
                               },
                             ),
                           )}
-
-                          {(() => {
-                            const summary = getSessionSummary(session.id);
-                            if (!summary) return null;
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => onOpenSession(session)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2 py-1 text-[10px] font-semibold text-teal-800 transition hover:bg-teal-100"
-                              >
-                                <FileText className="h-3 w-3 shrink-0" />
-                                <span>
-                                  {t.summaryBadgeShort} {summary.stream}
-                                </span>
-                              </button>
-                            );
-                          })()}
                         </div>
                       </div>
                     );

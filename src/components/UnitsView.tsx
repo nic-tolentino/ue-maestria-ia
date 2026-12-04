@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { ASSIGNMENTS } from "@/data/assignments";
 import { getModuleShortName, MODULE_COLORS, MODULES } from "@/data/modules";
-import { getSessionSummary } from "@/data/session-summaries";
 import { getTranslations } from "@/lib/i18n";
 import {
   formatDateHeading,
@@ -1079,23 +1078,6 @@ export function UnitsView({
                               },
                             ),
                           )}
-
-                          {(() => {
-                            const summary = getSessionSummary(session.id);
-                            if (!summary) return null;
-                            return (
-                              <button
-                                type="button"
-                                onClick={() => onOpenSession(session)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-100"
-                              >
-                                <FileText className="h-3.5 w-3.5 shrink-0" />
-                                <span>
-                                  {t.summaryBadgeShort} {summary.stream}
-                                </span>
-                              </button>
-                            );
-                          })()}
 
                           <button
                             type="button"
