@@ -8,12 +8,14 @@ import type { Locale, Stream } from "@/types/calendar";
 interface SubscribeModalProps {
   locale: Locale;
   defaultStream: Stream;
+  icsToken?: string;
   onClose: () => void;
 }
 
 export function SubscribeModal({
   locale,
   defaultStream,
+  icsToken,
   onClose,
 }: SubscribeModalProps) {
   const t = getTranslations(locale);
@@ -22,7 +24,9 @@ export function SubscribeModal({
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "";
-  const feedPath = `/api/calendar.ics?stream=${selectedStream}`;
+  const feedPath = `/api/calendar.ics?stream=${selectedStream}${
+    icsToken ? `&token=${encodeURIComponent(icsToken)}` : ""
+  }`;
   const fullUrl = `${origin}${feedPath}`;
 
   async function handleCopy() {

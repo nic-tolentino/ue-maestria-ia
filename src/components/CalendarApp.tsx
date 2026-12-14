@@ -44,11 +44,13 @@ const ADMIN_SESSION_KEY = "ue-ai-admin-secret";
 interface CalendarAppProps {
   initialComments: SessionComment[];
   storageMode?: StorageMode;
+  icsToken?: string;
 }
 
 export function CalendarApp({
   initialComments,
   storageMode = "mock",
+  icsToken,
 }: CalendarAppProps) {
   const todayStr = getMadridDateStr();
   const [todayY, todayM] = todayStr.split("-").map(Number);
@@ -282,6 +284,15 @@ export function CalendarApp({
     }
   }, []);
 
+  const handleLockSite = useCallback(async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // ignore
+    }
+    window.location.href = "/login";
+  }, []);
+
   const commentsBySession = useMemo(() => {
     const map: Record<string, SessionComment[]> = {};
     for (const c of comments) {
@@ -321,9 +332,6 @@ export function CalendarApp({
               <h1 className="text-sm font-bold leading-tight text-slate-900 sm:text-base">
                 {t.appTitle}
               </h1>
-              <p className="text-[11px] font-medium text-slate-500">
-                {t.appSubtitle}
-              </p>
             </div>
           </button>
 
@@ -572,7 +580,6 @@ export function CalendarApp({
       {/* Subtle Footer: Storage Mode (in dev mock) + Discreet Organizer Admin Toggle */}
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pb-8 pt-2 text-[11px] text-slate-400 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <span>{t.appSubtitle}</span>
           {storageMode === "mock" && (
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800">
               <Database className="h-3 w-3" />
@@ -582,6 +589,15 @@ export function CalendarApp({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleLockSite}
+            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+          >
+            <Lock className="h-3 w-3" />
+            <span>{t.siteLockBtn}</span>
+          </button>
+          <span className="text-slate-300">·</span>
           {adminSecret ? (
             <>
               <Link
@@ -621,6 +637,7 @@ export function CalendarApp({
         <SubscribeModal
           locale={locale}
           defaultStream={streamFilter === "M12" ? "M12" : "M11"}
+          icsToken={icsToken}
           onClose={() => setShowSubscribe(false)}
         />
       )}

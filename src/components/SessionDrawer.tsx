@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import {
+  BookOpen,
   Calendar,
   Clock,
   ExternalLink,
@@ -200,6 +201,41 @@ export function SessionDrawer({
       </div>
     ) : null;
 
+  const studyGuidesBlock =
+    session.studyGuides && session.studyGuides.length > 0 ? (
+      <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4">
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-amber-950">
+          <BookOpen className="h-3.5 w-3.5 text-amber-700" />
+          <span>{t.studyGuidesTitle}</span>
+        </div>
+        <div className="space-y-2">
+          {session.studyGuides.map((guide) => {
+            const label =
+              locale === "en" ? guide.labelEn || guide.labelEs : guide.labelEs;
+            return (
+              <a
+                key={guide.url}
+                href={guide.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 shadow-2xs transition hover:border-amber-300 hover:bg-amber-50/60"
+              >
+                <span className="truncate">
+                  {label}
+                  {guide.author && (
+                    <span className="ml-1.5 font-normal text-slate-500">
+                      ({t.studyGuideBy} {guide.author})
+                    </span>
+                  )}
+                </span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+              </a>
+            );
+          })}
+        </div>
+      </div>
+    ) : null;
+
   const commentsBlock = (
     <CommentThread
       sessionId={session.id}
@@ -309,9 +345,10 @@ export function SessionDrawer({
         {/* Scrollable Overlay Body */}
         <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50/40">
           <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-12">
-            {/* Left Column: Stream Links + Notes */}
+            {/* Left Column: Stream Links + Study Guides + Notes */}
             <div className="space-y-4 lg:col-span-5">
               {streamLinksBlock}
+              {studyGuidesBlock}
               {notesBlock}
             </div>
 

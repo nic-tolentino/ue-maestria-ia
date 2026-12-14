@@ -107,6 +107,7 @@ export async function GET(request: NextRequest) {
       `Tipo: ${typeLabel}`,
       ...(a.points ? [`Puntuación: ${a.points} pts`] : []),
       ...(a.notesEs ? [a.notesEs] : []),
+      ...(a.url ? [`Canvas: ${a.url}`] : []),
     ];
 
     lines.push(
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
       `DTEND:${formatIcsUtc(endUtc)}`,
       `SUMMARY:${escapeIcs(`📝 [${typeLabel} ${a.dueTime}] ${a.titleEs}`)}`,
       `DESCRIPTION:${escapeIcs(descParts.join("\n"))}`,
+      ...(a.url ? [`URL:${a.url}`] : []),
       "BEGIN:VALARM",
       "TRIGGER:-P1D",
       "ACTION:DISPLAY",

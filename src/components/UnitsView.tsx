@@ -29,6 +29,7 @@ import { ASSIGNMENTS } from "@/data/assignments";
 import { getModuleShortName, MODULE_COLORS, MODULES } from "@/data/modules";
 import { getTranslations } from "@/lib/i18n";
 import {
+  filterAssignmentsByStream,
   formatDateHeading,
   isAssignmentPast,
   resolveMeetingLink,
@@ -163,6 +164,31 @@ export function UnitsView({
     () => sessions.filter((s) => s.moduleId === selectedModule.id),
     [sessions, selectedModule.id],
   );
+
+  const sessionStudyGuides = useMemo(
+    () =>
+      unitSessions.flatMap((s) =>
+        (s.studyGuides ?? []).map((g) => ({ session: s, guide: g })),
+      ),
+    [unitSessions],
+  );
+
+  // Module assignments not already linked 1:1 to a grading rubric row
+  const unlinkedModuleAssignments = useMemo(() => {
+    const linkedIds = new Set(
+      (selectedModule.grading ?? [])
+        .map((g) => g.assignmentId)
+        .filter((id): id is string => Boolean(id)),
+    );
+    return filterAssignmentsByStream(
+      ASSIGNMENTS.filter(
+        (a) => a.moduleId === selectedModule.id && !linkedIds.has(a.id),
+      ),
+      streamFilter,
+    ).sort((a, b) =>
+      `${a.dueDate}T${a.dueTime}`.localeCompare(`${b.dueDate}T${b.dueTime}`),
+    );
+  }, [selectedModule, streamFilter]);
 
   const streamsToShow: Stream[] =
     streamFilter === "ALL" ? ["M11", "M12"] : [streamFilter];
@@ -906,6 +932,17 @@ export function UnitsView({
                                   {t.viewDescription}
                                 </a>
                               )}
+                              {linkedAssignment?.url && (
+                                <a
+                                  href={linkedAssignment.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-semibold text-red-700 hover:underline"
+                                >
+                                  <span>Canvas</span>
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              )}
                             </div>
                           </div>
 
@@ -945,9 +982,185 @@ export function UnitsView({
                       );
                     })}
                   </div>
+
+                  {unlinkedModuleAssignments.length > 0 && (
+                    <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3.5">
+                      <div className="mb-2.5 flex items-center gap-1.5">
+                        <ClipboardList className="h-4 w-4 text-amber-600" />
+                        <h4 className="text-xs font-bold uppercase tracking-wide text-amber-950">
+                          {t.assignmentsTitle}
+                        </h4>
+                      </div>
+                      <div className="space-y-2">
+                        {unlinkedModuleAssignments.map((a) => {
+                          const past = isAssignmentPast(a);
+                          const note =
+                            locale === "en" && a.notesEn
+                              ? a.notesEn
+                              : a.notesEs;
+                          return (
+                            <div
+                              key={a.id}
+                              className={`flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                                past
+                                  ? "border-slate-200 bg-slate-50/80 text-slate-600"
+                                  : "border-amber-200 bg-white text-slate-900"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="rounded-full border border-slate-200 px-2 py-0.2 text-[10px] font-semibold text-slate-600">
+                                    {a.type === "quiz"
+                                      ? t.assignmentQuizBadge
+                                      : t.assignmentTaskBadge}
+                                  </span>
+                                  <StreamBadge
+                                    stream={a.stream}
+                                    locale={locale}
+                                  />
+                                  {a.points && (
+                                    <span className="text-[11px] font-semibold text-slate-500">
+                                      {a.points} {t.pointsLabel}
+                                    </span>
+                                  )}
+                                  {past && (
+                                    <span className="rounded-full bg-slate-200 px-2 py-0.2 text-[10px] font-bold uppercase text-slate-600">
+                                      {t.closedBadge}
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-sm font-semibold text-slate-900">
+                                  {locale === "en" && a.titleEn
+                                    ? a.titleEn
+                                    : a.titleEs}
+                                </p>
+                                {note && (
+                                  <p className="mt-0.5 text-xs text-slate-500">
+                                    {note}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex shrink-0 flex-col gap-1 sm:items-end">
+                                <span
+                                  className={`text-xs font-bold ${
+                                    past ? "text-slate-400" : "text-amber-800"
+                                  }`}
+                                >
+                                  {t.dueAtLabel}:{" "}
+                                  {formatDateHeading(a.dueDate, locale, {
+                                    weekday: "short",
+                                    day: "numeric",
+                                    month: "short",
+                                  })}{" "}
+                                  · {a.dueTime}
+                                </span>
+                                {a.url && (
+                                  <a
+                                    href={a.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
+                                  >
+                                    <span>Canvas</span>
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </section>
+
+            {/* Student Study Guides (Unit & Session Artifacts) */}
+            {((selectedModule.studyGuides?.length ?? 0) > 0 ||
+              sessionStudyGuides.length > 0) && (
+              <section className="rounded-2xl border border-amber-200/80 bg-white p-5 shadow-xs">
+                <div className="mb-3 flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-amber-600" />
+                  <h3 className="text-sm font-bold text-slate-900 sm:text-base">
+                    {t.studyGuidesTitle}
+                  </h3>
+                </div>
+
+                <div className="space-y-4">
+                  {selectedModule.studyGuides &&
+                    selectedModule.studyGuides.length > 0 && (
+                      <div>
+                        <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          {t.studyGuidesUnitSection}
+                        </p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {selectedModule.studyGuides.map((guide) => {
+                            const label =
+                              locale === "en"
+                                ? guide.labelEn || guide.labelEs
+                                : guide.labelEs;
+                            return (
+                              <a
+                                key={guide.url}
+                                href={guide.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3.5 py-2.5 text-xs font-semibold text-slate-900 transition hover:border-amber-300 hover:bg-amber-50"
+                              >
+                                <span className="truncate">
+                                  {label}
+                                  {guide.author && (
+                                    <span className="ml-1.5 font-normal text-slate-500">
+                                      ({t.studyGuideBy} {guide.author})
+                                    </span>
+                                  )}
+                                </span>
+                                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                              </a>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                  {sessionStudyGuides.length > 0 && (
+                    <div>
+                      <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        {t.studyGuidesSessionSection}
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {sessionStudyGuides.map(({ guide }) => {
+                          const label =
+                            locale === "en"
+                              ? guide.labelEn || guide.labelEs
+                              : guide.labelEs;
+                          return (
+                            <a
+                              key={guide.url}
+                              href={guide.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-slate-900 transition hover:border-amber-300 hover:bg-amber-50/50"
+                            >
+                              <span className="truncate">
+                                {label}
+                                {guide.author && (
+                                  <span className="ml-1.5 font-normal text-slate-500">
+                                    ({t.studyGuideBy} {guide.author})
+                                  </span>
+                                )}
+                              </span>
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* Classes & Recordings for this Unit */}
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -1078,6 +1291,30 @@ export function UnitsView({
                               },
                             ),
                           )}
+
+                          {session.studyGuides?.map((guide) => {
+                            const label =
+                              locale === "en"
+                                ? guide.labelEn || guide.labelEs
+                                : guide.labelEs;
+                            return (
+                              <a
+                                key={guide.url}
+                                href={guide.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={
+                                  guide.author
+                                    ? `${label} (${t.studyGuideBy} ${guide.author})`
+                                    : label
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                              >
+                                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                                <span>{t.studyGuidesShort}</span>
+                              </a>
+                            );
+                          })}
 
                           <button
                             type="button"

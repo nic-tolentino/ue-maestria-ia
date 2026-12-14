@@ -148,6 +148,14 @@ export const SESSIONS: ClassSession[] = [
       M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795454948001?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795454948001&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795454948001",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Primera%20Sesion-20261123_183043-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w690e960fd8be4ee6aca88234577c2c96&csf=1&web=1&e=jl5sXo",
     },
+    studyGuides: [
+      {
+        labelEs: "Sesión 1 (23/Nov)",
+        labelEn: "Session 1 (Nov 23)",
+        url: "https://claude.ai/artifact/F8w5pDBaHnci4DnjuKnRPL",
+        author: "Milton Douglas",
+      },
+    ],
   },
   {
     id: "2026-11-24-tue",
@@ -173,6 +181,14 @@ export const SESSIONS: ClassSession[] = [
       M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1795714217948?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1795714217948&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1795714217948",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Primera%20Sesion-20261126_183350-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w7aa681eda7af495ea0b1d7570e924393&csf=1&web=1&e=n9e2BZ",
     },
+    studyGuides: [
+      {
+        labelEs: "Sesión 2 (26/Nov)",
+        labelEn: "Session 2 (Nov 26)",
+        url: "https://claude.ai/artifact/VV9pYuDEznGRy627k9ZgPu",
+        author: "Milton Douglas",
+      },
+    ],
   },
   {
     id: "2026-11-27-fri",
@@ -200,6 +216,14 @@ export const SESSIONS: ClassSession[] = [
       M11: "https://teams.microsoft.com/l/message/19:2kfbUnCJrSbEjRv1LOsgV1sc9XPGnBMsZyQPDG8gAdc1@thread.tacv2/1796059893328?tenantId=cfab0009-84b7-4397-a0f8-f77cdf1579c1&groupId=cce051c2-aa80-43b6-9035-729375b08764&parentMessageId=1796059893328&teamName=MACHINE%20LEARNING%3A%20APRENDIZAJE%20SUPERVISADO%2C%20NO%20SUPERVISADO%20Y%20REFORZADO%20(2026PBMY001102M1101)%20-%20%20M%C3%A1ster%20Universitario%20en%20Inteligencia%20Artificial%20-.%20Online&channelName=General&createdTime=1796059893328",
       M12: "https://univeuropeaes.sharepoint.com/:v:/r/sites/2026PBMY001102M1201/Documentos%20compartidos/General/Recordings/Reuni%C3%B3n%20en%20General-20261130_183048-Grabaci%C3%B3n%20de%20la%20reuni%C3%B3n.mp4?d=w3bde1f1e5aa04db3abbb7545bd438930&csf=1&web=1&e=QjxLE6",
     },
+    studyGuides: [
+      {
+        labelEs: "Sesión 3 (30/Nov)",
+        labelEn: "Session 3 (Nov 30)",
+        url: "https://claude.ai/artifact/CFnyJ6yenj2bTyayHcGuPq",
+        author: "Milton Douglas",
+      },
+    ],
   },
 
   // ===================== DECEMBER 2026 =====================
@@ -231,7 +255,23 @@ export const SESSIONS: ClassSession[] = [
     notesEn:
       "Speaker: Ángel Ruiz Pérez (announced by David Garde · M11 & M12). How to strengthen your Personal Brand, stand out professionally, and unlock new opportunities, contacts, and collaborations. Bogotá / Quito / Lima time: 13:00–14:00. The session will be recorded for later viewing (overlaps with the Tuesday AWS Cert class).",
   },
-  { id: "2026-12-03-thu", date: "2026-12-03", startTime: "18:30", endTime: "21:30", moduleId: "ml" },
+  {
+    id: "2026-12-03-thu",
+    date: "2026-12-03",
+    startTime: "18:30",
+    endTime: "21:30",
+    moduleId: "ml",
+    title: "Clase 4 · Machine Learning",
+    titleEn: "Class 4 · Machine Learning",
+    studyGuides: [
+      {
+        labelEs: "Sesión 4 (3/dic)",
+        labelEn: "Session 4 (Dec 3)",
+        url: "https://claude.ai/artifact/PQwJF3EC326fcLgDJDbJQw",
+        author: "Milton Douglas",
+      },
+    ],
+  },
 
   // Note: Mon Dec 7 & Tue Dec 8 skipped (Puente de la Constitución / Inmaculada)
   { id: "2026-12-10-thu", date: "2026-12-10", startTime: "18:30", endTime: "21:30", moduleId: "ml" },

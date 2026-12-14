@@ -59,4 +59,52 @@ export const ASSIGNMENTS: Assignment[] = [
     notesEn:
       "Available and due until Nov 30 at 18:00 (M12; pending confirmation for M11).",
   },
+  {
+    id: "ml-act-3",
+    moduleId: "ml",
+    titleEs: "Actividad 3. Mountain Car: Q-Learning",
+    titleEn: "Activity 3. Mountain Car: Q-Learning",
+    type: "task",
+    dueDate: "2026-12-16",
+    dueTime: "23:59",
+    points: 10,
+    url: "https://campus.europaeducationgroup.es/courses/173855/assignments/1131407",
+    stream: "M12",
+    notesEs:
+      "Disponible y fecha de entrega hasta el 16 dic a las 23:59 (M12; pendiente confirmar para M11).",
+    notesEn:
+      "Available and due until Dec 16 at 23:59 (M12; pending confirmation for M11).",
+  },
+  {
+    id: "ml-act-4",
+    moduleId: "ml",
+    titleEs: "Actividad 4. Bitcoin: agente DQN en un mercado simulado",
+    titleEn: "Activity 4. Bitcoin: DQN agent in a simulated market",
+    type: "task",
+    dueDate: "2026-12-16",
+    dueTime: "23:59",
+    points: 10,
+    url: "https://campus.europaeducationgroup.es/courses/173855/assignments/1131410",
+    stream: "M12",
+    notesEs:
+      "Disponible y fecha de entrega hasta el 16 dic a las 23:59 (M12; pendiente confirmar para M11).",
+    notesEn:
+      "Available and due until Dec 16 at 23:59 (M12; pending confirmation for M11).",
+  },
+  {
+    id: "ml-act-1",
+    moduleId: "ml",
+    titleEs: "Actividad 1. ML challenge",
+    titleEn: "Activity 1. ML challenge",
+    type: "task",
+    dueDate: "2026-12-22",
+    dueTime: "23:59",
+    points: 10,
+    url: "https://campus.europaeducationgroup.es/courses/173855/assignments/1131402",
+    stream: "M12",
+    notesEs:
+      "Disponible y fecha de entrega hasta el 22 dic a las 23:59 (M12; pendiente confirmar para M11).",
+    notesEn:
+      "Available and due until Dec 22 at 23:59 (M12; pending confirmation for M11).",
+  },
 ];

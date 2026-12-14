@@ -3,7 +3,6 @@ import type { Locale, ReportReason } from "@/types/calendar";
 export const TRANSLATIONS = {
   es: {
     appTitle: "Máster en IA · Portal",
-    appSubtitle: "Universidad Europea de Valencia · Online 2026–27 (M11 & M12)",
     navCalendar: "Calendario",
     navCourse: "Curso y Asignaturas",
     navCourseShort: "Curso",
@@ -225,10 +224,33 @@ export const TRANSLATIONS = {
     adminClearReports: "Limpiar reportes",
     adminHiddenBanner: "Oculto a alumnos ({n} reportes)",
     mockModeNotice: "Modo desarrollo (datos locales en .data/)",
+
+    // Student portal password gate
+    siteGateTitle: "Acceso para estudiantes",
+    siteGateSubtitle:
+      "Introduce la contraseña compartida del curso para ver el calendario, enlaces de Teams, guías de estudio y comentarios.",
+    siteGatePasswordLabel: "Contraseña del portal",
+    siteGatePasswordPlaceholder: "Introduce la contraseña...",
+    siteGateSubmit: "Entrar al portal",
+    siteGateSubmitting: "Comprobando...",
+    siteGateInvalidPassword: "Contraseña incorrecta.",
+    siteGateNotConfigured:
+      "SITE_PASSWORD no está configurada en el servidor. Añádela en las variables de entorno.",
+    siteGateTooManyAttempts:
+      "Demasiados intentos. Espera unos minutos antes de volver a intentarlo.",
+    siteGateNetworkError: "Error de conexión al verificar la contraseña.",
+    siteGateDevHint: "Modo desarrollo local: si SITE_PASSWORD está vacía, la clave es «dev».",
+    siteLockBtn: "Cerrar sesión",
+
+    // Student study guides
+    studyGuidesTitle: "Guías de estudio (compañeros)",
+    studyGuidesShort: "Guía de estudio",
+    studyGuidesUnitSection: "Por unidad",
+    studyGuidesSessionSection: "Por sesión",
+    studyGuideBy: "por",
   },
   en: {
     appTitle: "Master's in AI · Hub",
-    appSubtitle: "Universidad Europea de Valencia · Online 2026–27 (M11 & M12)",
     navCalendar: "Calendar",
     navCourse: "Course & Units",
     navCourseShort: "Course",
@@ -450,6 +472,30 @@ export const TRANSLATIONS = {
     adminClearReports: "Clear reports",
     adminHiddenBanner: "Hidden from students ({n} reports)",
     mockModeNotice: "Dev mock mode (local .data/ store)",
+
+    // Student portal password gate
+    siteGateTitle: "Student Portal Access",
+    siteGateSubtitle:
+      "Enter the shared course password to access the class calendar, Teams links, study guides, and comments.",
+    siteGatePasswordLabel: "Portal password",
+    siteGatePasswordPlaceholder: "Enter password...",
+    siteGateSubmit: "Unlock portal",
+    siteGateSubmitting: "Checking...",
+    siteGateInvalidPassword: "Incorrect password.",
+    siteGateNotConfigured:
+      "SITE_PASSWORD is not configured on this server. Add it in your environment variables.",
+    siteGateTooManyAttempts:
+      "Too many attempts. Please wait a few minutes before trying again.",
+    siteGateNetworkError: "Network error while checking password.",
+    siteGateDevHint: 'Local dev mode: when SITE_PASSWORD is unset, the default password is "dev".',
+    siteLockBtn: "Lock portal",
+
+    // Student study guides
+    studyGuidesTitle: "Student Study Guides",
+    studyGuidesShort: "Study guide",
+    studyGuidesUnitSection: "By unit",
+    studyGuidesSessionSection: "By session",
+    studyGuideBy: "by",
   },
 } as const;
 

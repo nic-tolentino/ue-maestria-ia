@@ -223,6 +223,28 @@ export function AgendaView({
             }),
           )}
 
+          {session.studyGuides?.map((guide) => {
+            const label =
+              locale === "en" ? guide.labelEn || guide.labelEs : guide.labelEs;
+            return (
+              <a
+                key={guide.url}
+                href={guide.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={
+                  guide.author
+                    ? `${label} (${t.studyGuideBy} ${guide.author})`
+                    : label
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span>{t.studyGuidesShort}</span>
+              </a>
+            );
+          })}
+
           <button
             type="button"
             onClick={() => onOpenSession(session)}
@@ -397,6 +419,17 @@ export function AgendaView({
                     </p>
                     {note && (
                       <p className="mt-0.5 text-xs text-slate-500">{note}</p>
+                    )}
+                    {a.url && (
+                      <a
+                        href={a.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
+                      >
+                        <span>Canvas</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     )}
                   </div>
                   <div className="shrink-0 text-xs font-bold text-amber-900 sm:text-right">

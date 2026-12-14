@@ -96,6 +96,13 @@ export interface ProgramOverview {
   supportNoteEn: string;
 }
 
+export interface StudyGuideLink {
+  labelEs: string;
+  labelEn?: string;
+  url: string;
+  author?: string;
+}
+
 export interface ModuleInfo {
   id: string;
   code: string;
@@ -135,6 +142,8 @@ export interface ModuleInfo {
   streamUrls?: StreamUrlMap;
   /** Optional professor names per stream */
   professors?: StreamProfessorMap;
+  /** Optional student-created study guides (e.g. unit summaries) */
+  studyGuides?: StudyGuideLink[];
 }
 
 export interface ClassSession {
@@ -158,6 +167,8 @@ export interface ClassSession {
   recordingUrl?: StreamRecordingValue;
   /** Optional recording link(s) specific to M11 or M12 */
   recordingUrls?: StreamRecordingMap;
+  /** Optional student-created study guides for this session */
+  studyGuides?: StudyGuideLink[];
   status?: SessionStatus;
   notesEs?: string;
   notesEn?: string;
@@ -185,6 +196,8 @@ export interface Assignment {
   /** HH:mm in 24h Europe/Madrid */
   dueTime: string;
   points?: number;
+  /** Optional direct URL to the assignment in Canvas */
+  url?: string;
   /** Which group(s) this deadline is confirmed for */
   stream: CommentStream;
   notesEs?: string;
