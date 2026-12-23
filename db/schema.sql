@@ -31,3 +31,10 @@ CREATE TABLE IF NOT EXISTS comment_reports (
 
 CREATE INDEX IF NOT EXISTS idx_comment_reports_comment_id
   ON comment_reports (comment_id);
+
+-- Optional anonymous device sync (only stores SHA-256 hash of user's random sync code)
+CREATE TABLE IF NOT EXISTS study_sync_profiles (
+  key_hash TEXT PRIMARY KEY,
+  payload JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

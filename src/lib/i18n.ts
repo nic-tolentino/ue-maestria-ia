@@ -7,6 +7,7 @@ export const TRANSLATIONS = {
     navCourse: "Curso y Asignaturas",
     navCourseShort: "Curso",
     navPeople: "Personas",
+    navStudy: "Estudio",
     streamLabel: "Grupo",
     streamAll: "Ambos",
     streamBothBadge: "M11 + M12",
@@ -248,6 +249,18 @@ export const TRANSLATIONS = {
     studyGuidesUnitSection: "Por unidad",
     studyGuidesSessionSection: "Por sesión",
     studyGuideBy: "por",
+
+    // Canvas course materials (stream-scoped stocktake)
+    canvasResourcesTitle: "Materiales de Canvas",
+    canvasResourcesM12Only: "Solo grupo M12 (requiere sesión UE)",
+    canvasResourcesCount: "recursos",
+    canvasResourcesShow: "Ver materiales",
+    canvasResourcesHide: "Ocultar",
+    canvasResourcesSearchPlaceholder: "Filtrar por archivo o tema...",
+    canvasResourcesNoMatches: "Ningún archivo coincide con ese filtro.",
+    canvasResourcesOpen: "Canvas",
+    canvasResourcesDownload: "Descargar",
+    canvasResourcesVideo: "Vimeo",
   },
   en: {
     appTitle: "Master's in AI · Hub",
@@ -255,6 +268,7 @@ export const TRANSLATIONS = {
     navCourse: "Course & Units",
     navCourseShort: "Course",
     navPeople: "People",
+    navStudy: "Study",
     streamLabel: "Group",
     streamAll: "Both",
     streamBothBadge: "M11 + M12",
@@ -496,6 +510,18 @@ export const TRANSLATIONS = {
     studyGuidesUnitSection: "By unit",
     studyGuidesSessionSection: "By session",
     studyGuideBy: "by",
+
+    // Canvas course materials (stream-scoped stocktake)
+    canvasResourcesTitle: "Canvas Course Materials",
+    canvasResourcesM12Only: "M12 only (UE login required)",
+    canvasResourcesCount: "resources",
+    canvasResourcesShow: "Show materials",
+    canvasResourcesHide: "Hide",
+    canvasResourcesSearchPlaceholder: "Filter by file or topic...",
+    canvasResourcesNoMatches: "No files match that filter.",
+    canvasResourcesOpen: "Canvas",
+    canvasResourcesDownload: "Download",
+    canvasResourcesVideo: "Vimeo",
   },
 } as const;
 

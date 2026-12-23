@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Award,
   BookOpen,
@@ -9,6 +10,7 @@ import {
   ChevronDown,
   ClipboardList,
   Clock,
+  Cloud,
   Code2,
   Compass,
   ExternalLink,
@@ -36,6 +38,12 @@ import {
   resolveRecordings,
   stripMeetingPasscodesFromUrl,
 } from "@/lib/schedule";
+import {
+  GRADES_STORAGE_KEY,
+  loadSyncConfig,
+  performDeviceSync,
+  touchLocalGradeTimestamp,
+} from "@/lib/sync-client";
 import type {
   Assignment,
   ClassSession,
@@ -45,9 +53,8 @@ import type {
   Stream,
   StreamFilter,
 } from "@/types/calendar";
+import { CanvasResourcesPanel } from "./CanvasResourcesPanel";
 import { StreamBadge } from "./StreamBadge";
-
-const GRADES_STORAGE_KEY = "ue-ai-personal-grades-v1";
 
 type GradeMap = Record<string, string>;
 
@@ -89,6 +96,9 @@ export function UnitsView({
     }
   }, [initialModuleId, unitModules]);
 
+  const [gradesSynced, setGradesSynced] = useState(false);
+  const gradeSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(GRADES_STORAGE_KEY);
@@ -101,7 +111,26 @@ export function UnitsView({
     } catch {
       // ignore storage errors
     }
+
+    const syncCfg = loadSyncConfig();
+    if (syncCfg?.syncGrades) {
+      setGradesSynced(true);
+      performDeviceSync(syncCfg).then((res) => {
+        if (res.ok && res.mergedGrades) {
+          setGrades(res.mergedGrades.values);
+        }
+      });
+    }
   }, []);
+
+  function scheduleGradesSync() {
+    const syncCfg = loadSyncConfig();
+    if (!syncCfg?.syncGrades) return;
+    if (gradeSyncTimerRef.current) clearTimeout(gradeSyncTimerRef.current);
+    gradeSyncTimerRef.current = setTimeout(() => {
+      performDeviceSync(syncCfg);
+    }, 1000);
+  }
 
   function updateGrade(itemId: string, rawValue: string) {
     // Allow empty or valid decimal 0–10
@@ -119,11 +148,13 @@ export function UnitsView({
       else next[itemId] = rawValue;
       try {
         localStorage.setItem(GRADES_STORAGE_KEY, JSON.stringify(next));
+        touchLocalGradeTimestamp(itemId);
       } catch {
         // ignore
       }
       return next;
     });
+    scheduleGradesSync();
   }
 
   function clearUnitGrades(mod: ModuleInfo) {
@@ -132,6 +163,7 @@ export function UnitsView({
       const next = { ...prev };
       for (const item of mod.grading!) {
         delete next[item.id];
+        touchLocalGradeTimestamp(item.id);
       }
       try {
         localStorage.setItem(GRADES_STORAGE_KEY, JSON.stringify(next));
@@ -140,6 +172,7 @@ export function UnitsView({
       }
       return next;
     });
+    scheduleGradesSync();
   }
 
   const assignmentsById = useMemo(() => {
@@ -697,9 +730,35 @@ export function UnitsView({
                       {t.unitGradingTitle}
                     </h3>
                   </div>
-                  <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                    <Lock className="h-3 w-3 text-slate-400" />
-                    <span>{t.unitGradingPrivacy}</span>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                    {gradesSynced ? (
+                      <>
+                        <Cloud className="h-3 w-3 text-emerald-600" />
+                        <span className="font-medium text-emerald-700">
+                          {locale === "en"
+                            ? "Anonymous cloud sync active"
+                            : "Sincronización anónima activa"}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3 w-3 text-slate-400" />
+                        <span>{t.unitGradingPrivacy}</span>
+                      </>
+                    )}
+                    <span>·</span>
+                    <Link
+                      href="/study"
+                      className="font-semibold text-indigo-700 hover:underline"
+                    >
+                      {gradesSynced
+                        ? locale === "en"
+                          ? "Manage sync"
+                          : "Gestionar sincronización"
+                        : locale === "en"
+                          ? "Sync across devices"
+                          : "Sincronizar dispositivos"}
+                    </Link>
                   </p>
                 </div>
 
@@ -1161,6 +1220,13 @@ export function UnitsView({
                 </div>
               </section>
             )}
+
+            {/* Canvas Course Materials (M12 stocktake — hidden automatically on M11) */}
+            <CanvasResourcesPanel
+              moduleId={selectedModule.id}
+              streamFilter={streamFilter}
+              locale={locale}
+            />
 
             {/* Classes & Recordings for this Unit */}
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">

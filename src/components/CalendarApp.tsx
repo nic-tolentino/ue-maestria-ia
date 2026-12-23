@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  Brain,
   Calendar as CalendarIcon,
   CalendarDays,
   CalendarPlus,
@@ -454,6 +455,14 @@ export function CalendarApp({
               <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-t-full bg-red-600" />
             )}
           </button>
+
+          <Link
+            href="/study"
+            className="relative inline-flex items-center gap-2 px-3 py-2.5 text-xs font-semibold text-slate-500 transition hover:text-slate-800 sm:text-sm"
+          >
+            <Brain className="h-4 w-4 text-slate-400" />
+            <span>{t.navStudy}</span>
+          </Link>
         </nav>
       </header>
 

@@ -103,6 +103,36 @@ export interface StudyGuideLink {
   author?: string;
 }
 
+export type CanvasResourceKind =
+  | "pdf"
+  | "notebook"
+  | "data"
+  | "archive"
+  | "video"
+  | "assignment"
+  | "quiz"
+  | "file";
+
+export interface CanvasResourceItem {
+  id: string;
+  group: string;
+  title: string;
+  filename?: string;
+  kind: CanvasResourceKind;
+  sourceUrl: string;
+  downloadUrl?: string;
+  videoUrl?: string;
+  bytes?: number;
+}
+
+export interface CanvasCourseResources {
+  moduleId: string;
+  courseId: string;
+  stream: Stream;
+  capturedAt: string;
+  items: CanvasResourceItem[];
+}
+
 export interface ModuleInfo {
   id: string;
   code: string;
