@@ -189,3 +189,42 @@ export async function notifyCommentReported(
     actions: actions || undefined,
   });
 }
+
+export interface StudyFeedbackInput {
+  topicId: string;
+  topicTitle: string;
+  sectionLabel?: string;
+  cardId?: string;
+  cardPrompt?: string;
+  reason: string;
+  details: string;
+  reporter?: string;
+}
+
+export async function notifyStudyFeedback(
+  feedback: StudyFeedbackInput,
+): Promise<void> {
+  const base = getSiteBaseUrl();
+  const studyUrl = base
+    ? `${base}/study?topic=${encodeURIComponent(feedback.topicId)}`
+    : undefined;
+
+  const targetLine = feedback.cardId
+    ? `Card: ${feedback.cardId}${feedback.cardPrompt ? ` ("${feedback.cardPrompt.slice(0, 120)}")` : ""}`
+    : feedback.sectionLabel
+      ? `Apartado: ${feedback.sectionLabel}`
+      : `Tema completo: ${feedback.topicId}`;
+
+  const reporterLine = feedback.reporter
+    ? `\nEnviado por: ${feedback.reporter}`
+    : "";
+
+  await dispatchNotification({
+    title: `Study feedback · ${feedback.topicId}${feedback.cardId ? ` (${feedback.cardId})` : ""}`,
+    message: `Motivo: ${feedback.reason}\n${targetLine}\nDetalle: ${feedback.details}${reporterLine}`,
+    priority: "default",
+    tags: ["memo", "warning"],
+    clickUrl: studyUrl,
+    actions: studyUrl ? `view, Open Topic, ${studyUrl}` : undefined,
+  });
+}

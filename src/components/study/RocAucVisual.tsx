@@ -162,10 +162,16 @@ export function RocAucVisual() {
           className="h-2 w-full cursor-pointer accent-red-600"
           aria-label="Umbral de decisión"
         />
-        <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-          <span>0,00 (todo Positivo → TPR=1, FPR=1)</span>
+        <div className="mt-1 flex justify-between gap-2 text-[10px] text-slate-400">
+          <span>
+            <span className="sm:hidden">0,00 (todo +)</span>
+            <span className="hidden sm:inline">0,00 (todo Positivo → TPR=1, FPR=1)</span>
+          </span>
           <span>0,50</span>
-          <span>1,00 (todo Negativo → TPR=0, FPR=0)</span>
+          <span>
+            <span className="sm:hidden">1,00 (todo −)</span>
+            <span className="hidden sm:inline">1,00 (todo Negativo → TPR=0, FPR=0)</span>
+          </span>
         </div>
       </div>
 
@@ -306,7 +312,7 @@ export function RocAucVisual() {
             <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
               10 ejemplos ordenados por probabilidad predicha
             </p>
-            <div className="grid grid-cols-5 gap-1.5">
+            <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
               {SAMPLES.map((s) => {
                 const predPos = s.score >= threshold;
                 let tag = "VN";

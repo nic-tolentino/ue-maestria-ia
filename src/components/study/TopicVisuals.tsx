@@ -22,25 +22,28 @@ function TrainValTestVisual() {
       </p>
 
       {/* Proportional bar */}
-      <div className="flex h-10 w-full overflow-hidden rounded-xl border border-slate-200 text-xs font-bold shadow-xs">
+      <div className="flex h-10 w-full overflow-hidden rounded-xl border border-slate-200 text-[11px] font-bold shadow-xs sm:text-xs">
         <div
-          className="flex items-center justify-center bg-indigo-600 text-white"
+          className="flex items-center justify-center bg-indigo-600 px-1 text-white"
           style={{ width: "70%" }}
         >
-          70 % Entrenamiento (Train)
+          <span className="sm:hidden">70 % Train</span>
+          <span className="hidden sm:inline">70 % Entrenamiento (Train)</span>
         </div>
         <div
-          className="flex items-center justify-center border-l border-white/30 bg-sky-500 text-white"
+          className="flex items-center justify-center border-l border-white/30 bg-sky-500 px-1 text-white"
           style={{ width: "15%" }}
         >
-          15 % Val
+          <span className="sm:hidden">15 %</span>
+          <span className="hidden sm:inline">15 % Val</span>
         </div>
         <div
-          className="flex items-center justify-center gap-1 border-l border-white/30 bg-emerald-600 text-white"
+          className="flex items-center justify-center gap-0.5 border-l border-white/30 bg-emerald-600 px-1 text-white"
           style={{ width: "15%" }}
         >
-          <Lock className="h-3 w-3 shrink-0" />
-          <span>15 % Test</span>
+          <Lock className="hidden h-3 w-3 shrink-0 sm:inline" />
+          <span className="sm:hidden">15 %</span>
+          <span className="hidden sm:inline">15 % Test</span>
         </div>
       </div>
 
@@ -457,12 +460,12 @@ function CrossValidationVisual() {
         <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
           Esquema visual · Estrategias de partición y validación
         </p>
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+        <div className="flex flex-wrap rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
           {(
             [
-              ["kfold", "5-Fold CV"],
-              ["stratified", "Stratified K-Fold"],
-              ["timeseries", "Series temporales"],
+              ["kfold", "5-Fold"],
+              ["stratified", "Stratified"],
+              ["timeseries", "Series temp."],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -482,11 +485,12 @@ function CrossValidationVisual() {
       </div>
 
       {tab === "kfold" && (
-        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5">
           {[0, 1, 2, 3, 4].map((valIdx) => (
-            <div key={valIdx} className="flex items-center gap-2 text-[11px]">
-              <span className="w-12 shrink-0 font-mono font-semibold text-slate-500">
-                Iter. {valIdx + 1}
+            <div key={valIdx} className="flex items-center gap-1.5 text-[10px] sm:gap-2 sm:text-[11px]">
+              <span className="w-8 shrink-0 font-mono font-semibold text-slate-500 sm:w-12">
+                <span className="sm:hidden">It.{valIdx + 1}</span>
+                <span className="hidden sm:inline">Iter. {valIdx + 1}</span>
               </span>
               <div className="grid flex-1 grid-cols-5 gap-1">
                 {[0, 1, 2, 3, 4].map((fold) => (
@@ -498,7 +502,12 @@ function CrossValidationVisual() {
                         : "bg-indigo-600 text-white"
                     }`}
                   >
-                    {fold === valIdx ? `Val (F${fold + 1})` : `Train F${fold + 1}`}
+                    <span className="sm:hidden">
+                      {fold === valIdx ? "Val" : `F${fold + 1}`}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {fold === valIdx ? `Val (F${fold + 1})` : `Train F${fold + 1}`}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -630,72 +639,80 @@ function ConfusionMatrixVisual() {
         Esquema visual · Matriz de confusión (cómo se leen Precision y Recall)
       </p>
 
-      <div className="overflow-x-auto">
-        <div className="mx-auto max-w-lg">
-          <div className="mb-1.5 grid grid-cols-3 text-center text-[11px] font-bold text-slate-500">
-            <div />
-            <div className="col-span-2 uppercase tracking-wide text-slate-700">
-              Clase predicha por el modelo
+      <div className="mx-auto max-w-lg">
+        <div className="mb-1.5 grid grid-cols-3 text-center text-[10px] font-bold text-slate-500 sm:text-[11px]">
+          <div />
+          <div className="col-span-2 uppercase tracking-wide text-slate-700">
+            Clase predicha
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] sm:gap-2 sm:text-xs">
+          <div className="flex items-end justify-end pr-1 pb-1 text-[10px] font-bold uppercase text-slate-500 sm:pr-2 sm:text-[11px]">
+            Real ↓
+          </div>
+          <div className="rounded-lg bg-slate-200/70 px-1 py-1.5 font-bold text-slate-800">
+            <span className="sm:hidden">Pred. (+)</span>
+            <span className="hidden sm:inline">Predicho Positivo (+)</span>
+          </div>
+          <div className="rounded-lg bg-slate-200/70 px-1 py-1.5 font-bold text-slate-800">
+            <span className="sm:hidden">Pred. (−)</span>
+            <span className="hidden sm:inline">Predicho Negativo (−)</span>
+          </div>
+
+          {/* Row 1: Real Positive */}
+          <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-1.5 py-2 font-bold text-slate-800 sm:px-2.5">
+            <span className="sm:hidden">Real (+)</span>
+            <span className="hidden sm:inline">Real Positivo (+)</span>
+          </div>
+          <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-2 sm:p-3">
+            <div className="text-xs font-extrabold text-emerald-900 sm:text-sm">
+              VP (TP)
+            </div>
+            <div className="mt-0.5 text-[10px] leading-tight text-emerald-800 sm:text-[11px]">
+              Positivo detectado
+            </div>
+          </div>
+          <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-2 sm:p-3">
+            <div className="text-xs font-extrabold text-rose-900 sm:text-sm">
+              FN
+            </div>
+            <div className="mt-0.5 text-[10px] leading-tight text-rose-800 sm:text-[11px]">
+              Positivo omitido
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-xs">
-            <div className="flex items-end justify-end pr-2 pb-1 text-[11px] font-bold uppercase text-slate-500">
-              Clase real ↓
+          {/* Row 2: Real Negative */}
+          <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-1.5 py-2 font-bold text-slate-800 sm:px-2.5">
+            <span className="sm:hidden">Real (−)</span>
+            <span className="hidden sm:inline">Real Negativo (−)</span>
+          </div>
+          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-2 sm:p-3">
+            <div className="text-xs font-extrabold text-amber-900 sm:text-sm">
+              FP
             </div>
-            <div className="rounded-lg bg-slate-200/70 py-1.5 font-bold text-slate-800">
-              Predicho Positivo (+)
-            </div>
-            <div className="rounded-lg bg-slate-200/70 py-1.5 font-bold text-slate-800">
-              Predicho Negativo (−)
-            </div>
-
-            {/* Row 1: Real Positive */}
-            <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-2.5 py-2 font-bold text-slate-800">
-              Real Positivo (+)
-            </div>
-            <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3">
-              <div className="text-sm font-extrabold text-emerald-900">
-                VP (TP)
-              </div>
-              <div className="mt-0.5 text-[11px] text-emerald-800">
-                Positivo bien detectado
-              </div>
-            </div>
-            <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-3">
-              <div className="text-sm font-extrabold text-rose-900">FN</div>
-              <div className="mt-0.5 text-[11px] text-rose-800">
-                Positivo omitido (grave en medicina/fraude)
-              </div>
-            </div>
-
-            {/* Row 2: Real Negative */}
-            <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-2.5 py-2 font-bold text-slate-800">
-              Real Negativo (−)
-            </div>
-            <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3">
-              <div className="text-sm font-extrabold text-amber-900">FP</div>
-              <div className="mt-0.5 text-[11px] text-amber-800">
-                Falsa alarma (revisión extra)
-              </div>
-            </div>
-            <div className="rounded-xl border-2 border-sky-300 bg-sky-50 p-3">
-              <div className="text-sm font-extrabold text-sky-900">VN (TN)</div>
-              <div className="mt-0.5 text-[11px] text-sky-800">
-                Negativo bien descartado
-              </div>
+            <div className="mt-0.5 text-[10px] leading-tight text-amber-800 sm:text-[11px]">
+              Falsa alarma
             </div>
           </div>
+          <div className="rounded-xl border-2 border-sky-300 bg-sky-50 p-2 sm:p-3">
+            <div className="text-xs font-extrabold text-sky-900 sm:text-sm">
+              VN (TN)
+            </div>
+            <div className="mt-0.5 text-[10px] leading-tight text-sky-800 sm:text-[11px]">
+              Negativo descartado
+            </div>
+          </div>
+        </div>
 
-          <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
-              <strong className="text-indigo-800">Precision (columna +):</strong>{" "}
-              mira solo la 1ª columna → <code>VP / (VP + FP)</code>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
-              <strong className="text-emerald-800">Recall / TPR (fila +):</strong>{" "}
-              mira solo la 1ª fila → <code>VP / (VP + FN)</code>
-            </div>
+        <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
+            <strong className="text-indigo-800">Precision (columna +):</strong>{" "}
+            mira solo la 1ª columna → <code>VP / (VP + FP)</code>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
+            <strong className="text-emerald-800">Recall / TPR (fila +):</strong>{" "}
+            mira solo la 1ª fila → <code>VP / (VP + FN)</code>
           </div>
         </div>
       </div>

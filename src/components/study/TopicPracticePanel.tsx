@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
+  Flag,
   RotateCcw,
   Sparkles,
   X,
@@ -23,6 +24,7 @@ import type {
   StudyMultiSelectCard,
   StudyTopic,
 } from "@/types/study";
+import type { ReportTarget } from "./ReportIssueModal";
 
 export interface PracticeQueueItem {
   topic: StudyTopic;
@@ -37,6 +39,7 @@ interface TopicPracticeModalProps {
   title: string;
   onGradeCard: (cardId: string, grade: StudyGrade) => void;
   onJumpToSection: (topic: StudyTopic, sectionId: string) => void;
+  onReportIssue: (target: ReportTarget) => void;
   onClose: () => void;
 }
 
@@ -542,6 +545,7 @@ export function TopicPracticeModal({
   title,
   onGradeCard,
   onJumpToSection,
+  onReportIssue,
   onClose,
 }: TopicPracticeModalProps) {
   const [sessionItems, setSessionItems] = useState<PracticeQueueItem[]>(items);
@@ -715,7 +719,7 @@ export function TopicPracticeModal({
       </header>
 
       {/* Scrollable Centered Question Stage */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
+      <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-8">
         <div className="mx-auto max-w-3xl space-y-4">
           {/* Format Filter Pills (when multiple formats exist in topic mode) */}
           {mode === "topic" && filterButtons.length > 2 && !finished && (
@@ -808,46 +812,65 @@ export function TopicPracticeModal({
               ) : null}
             </div>
           ) : currentCard && intervals ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-7">
-              {/* Card Badges (no theory peek link until answered) */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                    currentCard.type === "mcq"
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
+              {/* Card Badges + Subtle Report Button */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                      currentCard.type === "mcq"
+                        ? currentCard.isScenario
+                          ? "bg-amber-100 text-amber-900"
+                          : "bg-indigo-100 text-indigo-800"
+                        : currentCard.type === "multi"
+                          ? "bg-violet-100 text-violet-800"
+                          : "bg-teal-100 text-teal-800"
+                    }`}
+                  >
+                    {currentCard.type === "mcq"
                       ? currentCard.isScenario
-                        ? "bg-amber-100 text-amber-900"
-                        : "bg-indigo-100 text-indigo-800"
+                        ? "Caso práctico"
+                        : "Opción única"
                       : currentCard.type === "multi"
-                        ? "bg-violet-100 text-violet-800"
-                        : "bg-teal-100 text-teal-800"
-                  }`}
+                        ? currentCard.isScenario
+                          ? "Caso práctico · Selección múltiple"
+                          : "Selección múltiple"
+                        : "Emparejar"}
+                  </span>
+                  {mode === "daily" && (
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      {MODULES.find((m) => m.id === currentItem.topic.courseId)
+                        ?.shortName ?? currentItem.topic.courseId}{" "}
+                      · U{currentItem.topic.unitNumber} T
+                      {currentItem.topic.topicNumber}
+                    </span>
+                  )}
+                  {currentItem.reason === "weak" && (
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                      Punto débil
+                    </span>
+                  )}
+                  <span className="text-xs font-medium text-slate-500">
+                    {currentCard.topic}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onReportIssue({
+                      topicId: currentItem.topic.id,
+                      topicTitle: currentItem.topic.title,
+                      cardId: currentCard.id,
+                      cardPrompt: currentCard.prompt,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-amber-50 hover:text-amber-700"
+                  title="Reportar error o ambigüedad en esta pregunta"
                 >
-                  {currentCard.type === "mcq"
-                    ? currentCard.isScenario
-                      ? "Caso práctico"
-                      : "Opción única"
-                    : currentCard.type === "multi"
-                      ? currentCard.isScenario
-                        ? "Caso práctico · Selección múltiple"
-                        : "Selección múltiple"
-                      : "Emparejar"}
-                </span>
-                {mode === "daily" && (
-                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                    {MODULES.find((m) => m.id === currentItem.topic.courseId)
-                      ?.shortName ?? currentItem.topic.courseId}{" "}
-                    · U{currentItem.topic.unitNumber} T
-                    {currentItem.topic.topicNumber}
-                  </span>
-                )}
-                {currentItem.reason === "weak" && (
-                  <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-                    Punto débil
-                  </span>
-                )}
-                <span className="text-xs font-medium text-slate-500">
-                  {currentCard.topic}
-                </span>
+                  <Flag className="h-3 w-3" />
+                  <span className="hidden sm:inline">Reportar</span>
+                </button>
               </div>
 
               {/* Prompt */}

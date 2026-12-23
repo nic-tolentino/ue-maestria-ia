@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   Brain,
   ChevronDown,
   ChevronRight,
@@ -14,11 +15,14 @@ import {
   Code2,
   ExternalLink,
   FileText,
+  Flag,
   GraduationCap,
   HelpCircle,
   Home,
+  Menu,
   Shuffle,
   Users,
+  X,
 } from "lucide-react";
 import { MODULE_COLORS, MODULES } from "@/data/modules";
 import { STUDY_COURSE_OUTLINES, STUDY_TOPICS } from "@/data/study";
@@ -42,6 +46,7 @@ import {
 } from "@/lib/sync-client";
 import type { StudyTopic } from "@/types/study";
 import { FsrsInfoModal } from "./FsrsInfoModal";
+import { ReportIssueModal, type ReportTarget } from "./ReportIssueModal";
 import { StudyDashboard } from "./StudyDashboard";
 import { SyncModal } from "./SyncModal";
 import {
@@ -92,6 +97,8 @@ export function StudyShell({
     initialSyncKey ?? null,
   );
   const [showFsrsInfo, setShowFsrsInfo] = useState<boolean>(false);
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [mainView, setMainView] = useState<MainView>(
@@ -99,6 +106,10 @@ export function StudyShell({
   );
   const [selectedTopicId, setSelectedTopicId] = useState<string>(
     initialTopic?.id ?? STUDY_TOPICS[0].id,
+  );
+  // Single-open accordion for Apartados (only 1 open at once; null = all collapsed)
+  const [openSectionId, setOpenSectionId] = useState<string | null>(
+    (initialTopic ?? STUDY_TOPICS[0]).sections[0]?.id ?? null,
   );
   const [expandedCourses, setExpandedCourses] = useState<
     Record<string, boolean>
@@ -118,7 +129,6 @@ export function StudyShell({
     const savedSync = loadSyncConfig();
     setSyncConfig(savedSync);
 
-    // Handle ?sync=<key> pairing link: open Sync modal prefilled & clean URL
     if (initialSyncKey && initialSyncKey.trim().length > 0) {
       setPrefillSyncKey(initialSyncKey.trim());
       setShowSyncModal(true);
@@ -132,7 +142,6 @@ export function StudyShell({
       return;
     }
 
-    // If sync is already enabled, silently pull & merge latest state on load
     if (savedSync && (savedSync.syncStudy || savedSync.syncGrades)) {
       performDeviceSync(savedSync, effectiveStore).then((res) => {
         if (res.ok) {
@@ -147,6 +156,21 @@ export function StudyShell({
       });
     }
   }, [initialTopic, initialSyncKey]);
+
+  // Lock body scroll while mobile drawer is open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [mobileMenuOpen]);
 
   const scheduleBackgroundSync = useCallback(
     (nextStore: StudyProgressStore) => {
@@ -227,6 +251,7 @@ export function StudyShell({
   const launchDailyPractice = useCallback(() => {
     const queue = buildDailyQueue(STUDY_TOPICS, store);
     if (queue.length === 0) return;
+    setMobileMenuOpen(false);
     setPracticeSession({
       key: `daily-${Date.now()}`,
       mode: "daily",
@@ -264,6 +289,8 @@ export function StudyShell({
     (topic: StudyTopic, mode: "summary" | "practice" = "summary") => {
       setSelectedTopicId(topic.id);
       setMainView("topic");
+      setMobileMenuOpen(false);
+      setOpenSectionId(topic.sections[0]?.id ?? null);
       setExpandedCourses((prev) => ({ ...prev, [topic.courseId]: true }));
       setStore((prev) => {
         const next = recordTopicViewed(prev, topic.id);
@@ -284,51 +311,301 @@ export function StudyShell({
       const firstTopic = STUDY_TOPICS.find((t) => t.courseId === courseId);
       if (firstTopic) {
         handleOpenTopic(firstTopic, "summary");
+      } else {
+        setMobileMenuOpen(true);
       }
     },
     [handleOpenTopic],
   );
 
+  const openAndScrollToSection = useCallback((sectionId: string) => {
+    setOpenSectionId(sectionId);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        const el = document.getElementById(sectionId);
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    });
+  }, []);
+
   const handleJumpToSection = useCallback(
     (topic: StudyTopic, sectionId: string) => {
       setPracticeSession(null);
-      handleOpenTopic(topic, "summary");
-      requestAnimationFrame(() => {
-        setTimeout(() => {
-          const el = document.getElementById(sectionId);
-          el?.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 60);
-      });
+      setSelectedTopicId(topic.id);
+      setMainView("topic");
+      setMobileMenuOpen(false);
+      setExpandedCourses((prev) => ({ ...prev, [topic.courseId]: true }));
+      openAndScrollToSection(sectionId);
     },
-    [handleOpenTopic],
+    [openAndScrollToSection],
+  );
+
+  const sidebarContent = (
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => {
+          setMainView("dashboard");
+          setMobileMenuOpen(false);
+        }}
+        className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-xs font-bold shadow-xs transition ${
+          mainView === "dashboard"
+            ? "border-slate-900 bg-slate-900 text-white"
+            : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+        }`}
+      >
+        <span className="flex items-center gap-2">
+          <Home className="h-4 w-4" />
+          <span>Inicio · Resumen y progreso</span>
+        </span>
+        {dailyQueue.length > 0 && (
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              mainView === "dashboard"
+                ? "bg-red-500 text-white"
+                : "bg-red-100 text-red-700"
+            }`}
+          >
+            {dailyQueue.length} hoy
+          </span>
+        )}
+      </button>
+
+      {/* Collapsible 1st Semester Courses */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+          1º Semestre · Asignaturas
+        </p>
+
+        <div className="space-y-2">
+          {STUDY_COURSE_OUTLINES.map((outline) => {
+            const mod = MODULES.find((m) => m.id === outline.courseId);
+            if (!mod) return null;
+            const modColors = MODULE_COLORS[mod.color];
+            const isExpanded = Boolean(expandedCourses[outline.courseId]);
+            const courseTopics = STUDY_TOPICS.filter(
+              (t) => t.courseId === outline.courseId,
+            );
+
+            return (
+              <div
+                key={outline.courseId}
+                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleCourse(outline.courseId)}
+                  aria-expanded={isExpanded}
+                  className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-slate-50"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {isExpanded ? (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                    )}
+                    <span
+                      className={`h-2 w-2 shrink-0 rounded-full ${modColors.dot}`}
+                    />
+                    <span className="truncate text-xs font-bold text-slate-900">
+                      {mod.shortName}
+                    </span>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      courseTopics.length > 0
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {courseTopics.length > 0
+                      ? `${courseTopics.length} ${courseTopics.length === 1 ? "tema" : "temas"}`
+                      : `${outline.units.length} uds`}
+                  </span>
+                </button>
+
+                {isExpanded && (
+                  <div className="space-y-2 border-t border-slate-100 bg-slate-50/70 p-2.5">
+                    {outline.units.map((unit) => {
+                      const unitTopics = courseTopics.filter(
+                        (t) => t.unitNumber === unit.unitNumber,
+                      );
+                      const hasContent = unitTopics.length > 0;
+
+                      return (
+                        <div
+                          key={unit.unitNumber}
+                          className={`rounded-lg border p-2.5 ${
+                            hasContent
+                              ? "border-slate-200 bg-white"
+                              : "border-dashed border-slate-200 bg-white/60"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-[11px] font-bold text-slate-800">
+                              U{unit.unitNumber} · {unit.title}
+                            </p>
+                            {!hasContent && (
+                              <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
+                                Pendiente
+                              </span>
+                            )}
+                          </div>
+
+                          {hasContent ? (
+                            <div className="mt-2 space-y-1">
+                              {unitTopics.map((topic) => {
+                                const isActive =
+                                  mainView === "topic" &&
+                                  topic.id === activeTopic.id;
+                                const m = getTopicMetrics(topic, store);
+                                return (
+                                  <button
+                                    key={topic.id}
+                                    type="button"
+                                    onClick={() =>
+                                      handleOpenTopic(topic, "summary")
+                                    }
+                                    className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                                      isActive
+                                        ? "border-red-300 bg-red-50/70 font-semibold text-slate-950"
+                                        : "border-slate-200 bg-slate-50/50 text-slate-700 hover:bg-slate-100/70"
+                                    }`}
+                                  >
+                                    <FileText
+                                      className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                        isActive
+                                          ? "text-red-600"
+                                          : "text-slate-400"
+                                      }`}
+                                    />
+                                    <div className="min-w-0 flex-1">
+                                      <div className="leading-snug">
+                                        Tema {topic.topicNumber} · {topic.title}
+                                      </div>
+                                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-normal text-slate-500">
+                                        <span>
+                                          {topic.sections.length} apartados ·{" "}
+                                          {topic.cards.length} tarj.
+                                        </span>
+                                        {m.seenCount > 0 && (
+                                          <span className="font-mono font-bold text-indigo-700">
+                                            {m.masteryPct}%
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="mt-0.5 text-[10px] text-slate-400">
+                              {unit.plannedTopics
+                                ? `${unit.plannedTopics} PDFs en Canvas`
+                                : "Por añadir"}
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Community / Classmate Resources */}
+      <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
+        <div className="mb-2 flex items-center gap-2">
+          <Users className="h-4 w-4 text-amber-600" />
+          <h2 className="text-xs font-bold uppercase tracking-wide text-slate-900">
+            Recursos compartidos
+          </h2>
+        </div>
+        <p className="mb-3 text-xs text-slate-500">
+          Guías externas aportadas por compañeros para{" "}
+          <strong className="text-slate-700">
+            {activeModule?.shortName ?? "esta asignatura"}
+          </strong>
+          .
+        </p>
+
+        {activeModule?.studyGuides && activeModule.studyGuides.length > 0 ? (
+          <div className="space-y-1.5">
+            {activeModule.studyGuides.map((guide) => (
+              <a
+                key={guide.url}
+                href={guide.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs font-semibold text-slate-900 transition hover:border-amber-300 hover:bg-amber-50"
+              >
+                <span className="truncate">
+                  {guide.labelEs}
+                  {guide.author ? (
+                    <span className="ml-1.5 font-normal text-slate-500">
+                      · {guide.author}
+                    </span>
+                  ) : null}
+                </span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+              </a>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
+            Aún no hay guías compartidas para esta asignatura.
+          </p>
+        )}
+      </div>
+    </div>
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
       {/* Top Sticky Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            {/* Mobile Hamburger Menu Button */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 lg:hidden"
+              aria-label="Abrir menú de asignaturas y temas"
+            >
+              <Menu className="h-4 w-4" />
+              <span className="hidden xs:inline">Temario</span>
+            </button>
+
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:gap-1.5 sm:px-2.5"
+              title="Volver al Portal"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Portal</span>
+              <span className="hidden sm:inline">Portal</span>
             </Link>
+
             <button
               type="button"
               onClick={() => setMainView("dashboard")}
-              className="flex items-center gap-2.5 text-left transition hover:opacity-85"
+              className="flex min-w-0 items-center gap-2 text-left transition hover:opacity-85"
             >
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-xs">
                 <GraduationCap className="h-4 w-4" />
               </div>
-              <div>
-                <h1 className="text-sm font-bold leading-tight text-slate-900 sm:text-base">
-                  Centro de Estudio · Máster en IA
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-bold leading-tight text-slate-900 sm:text-base">
+                  <span className="sm:hidden">Estudio · IA</span>
+                  <span className="hidden sm:inline">
+                    Centro de Estudio · Máster en IA
+                  </span>
                 </h1>
-                <p className="text-[11px] text-slate-500">
+                <p className="hidden text-[11px] text-slate-500 sm:block">
                   Asignatura → Unidad → Tema (PDF) · Español con términos clave
                   en inglés
                 </p>
@@ -336,11 +613,11 @@ export function StudyShell({
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setShowSyncModal(true)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
                 syncConfig
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -352,247 +629,68 @@ export function StudyShell({
               ) : (
                 <CloudOff className="h-3.5 w-3.5 text-slate-400" />
               )}
-              <span>{syncConfig ? "Sincronizado" : "Sincronizar"}</span>
+              <span className="hidden sm:inline">
+                {syncConfig ? "Sincronizado" : "Sincronizar"}
+              </span>
             </button>
 
             {dailyQueue.length > 0 && (
               <button
                 type="button"
                 onClick={launchDailyPractice}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 sm:px-3"
               >
                 <Brain className="h-3.5 w-3.5" />
-                <span>Práctica diaria ({dailyQueue.length})</span>
+                <span className="sm:hidden">Hoy ({dailyQueue.length})</span>
+                <span className="hidden sm:inline">
+                  Práctica diaria ({dailyQueue.length})
+                </span>
               </button>
             )}
           </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
-        {/* Left Sidebar */}
-        <aside className="space-y-4 lg:col-span-4">
-          <button
-            type="button"
-            onClick={() => setMainView("dashboard")}
-            className={`flex w-full items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left text-xs font-bold shadow-xs transition ${
-              mainView === "dashboard"
-                ? "border-slate-900 bg-slate-900 text-white"
-                : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <Home className="h-4 w-4" />
-              <span>Inicio · Resumen y progreso</span>
-            </span>
-            {dailyQueue.length > 0 && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  mainView === "dashboard"
-                    ? "bg-red-500 text-white"
-                    : "bg-red-100 text-red-700"
-                }`}
-              >
-                {dailyQueue.length} hoy
-              </span>
-            )}
-          </button>
-
-          {/* Collapsible 1st Semester Courses */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <p className="mb-3 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              1º Semestre · Asignaturas
-            </p>
-
-            <div className="space-y-2">
-              {STUDY_COURSE_OUTLINES.map((outline) => {
-                const mod = MODULES.find((m) => m.id === outline.courseId);
-                if (!mod) return null;
-                const modColors = MODULE_COLORS[mod.color];
-                const isExpanded = Boolean(expandedCourses[outline.courseId]);
-                const courseTopics = STUDY_TOPICS.filter(
-                  (t) => t.courseId === outline.courseId,
-                );
-
-                return (
-                  <div
-                    key={outline.courseId}
-                    className="overflow-hidden rounded-xl border border-slate-200 bg-white"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleCourse(outline.courseId)}
-                      aria-expanded={isExpanded}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-slate-50"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        {isExpanded ? (
-                          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
-                        )}
-                        <span
-                          className={`h-2 w-2 shrink-0 rounded-full ${modColors.dot}`}
-                        />
-                        <span className="truncate text-xs font-bold text-slate-900">
-                          {mod.shortName}
-                        </span>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                          courseTopics.length > 0
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {courseTopics.length > 0
-                          ? `${courseTopics.length} ${courseTopics.length === 1 ? "tema" : "temas"}`
-                          : `${outline.units.length} uds`}
-                      </span>
-                    </button>
-
-                    {isExpanded && (
-                      <div className="space-y-2 border-t border-slate-100 bg-slate-50/70 p-2.5">
-                        {outline.units.map((unit) => {
-                          const unitTopics = courseTopics.filter(
-                            (t) => t.unitNumber === unit.unitNumber,
-                          );
-                          const hasContent = unitTopics.length > 0;
-
-                          return (
-                            <div
-                              key={unit.unitNumber}
-                              className={`rounded-lg border p-2.5 ${
-                                hasContent
-                                  ? "border-slate-200 bg-white"
-                                  : "border-dashed border-slate-200 bg-white/60"
-                              }`}
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <p className="text-[11px] font-bold text-slate-800">
-                                  U{unit.unitNumber} · {unit.title}
-                                </p>
-                                {!hasContent && (
-                                  <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
-                                    Pendiente
-                                  </span>
-                                )}
-                              </div>
-
-                              {hasContent ? (
-                                <div className="mt-2 space-y-1">
-                                  {unitTopics.map((topic) => {
-                                    const isActive =
-                                      mainView === "topic" &&
-                                      topic.id === activeTopic.id;
-                                    const m = getTopicMetrics(topic, store);
-                                    return (
-                                      <button
-                                        key={topic.id}
-                                        type="button"
-                                        onClick={() =>
-                                          handleOpenTopic(topic, "summary")
-                                        }
-                                        className={`flex w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
-                                          isActive
-                                            ? "border-red-300 bg-red-50/70 font-semibold text-slate-950"
-                                            : "border-slate-200 bg-slate-50/50 text-slate-700 hover:bg-slate-100/70"
-                                        }`}
-                                      >
-                                        <FileText
-                                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                                            isActive
-                                              ? "text-red-600"
-                                              : "text-slate-400"
-                                          }`}
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                          <div className="leading-snug">
-                                            Tema {topic.topicNumber} ·{" "}
-                                            {topic.title}
-                                          </div>
-                                          <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px] font-normal text-slate-500">
-                                            <span>
-                                              {topic.sections.length} apartados
-                                              · {topic.cards.length} tarj.
-                                            </span>
-                                            {m.seenCount > 0 && (
-                                              <span className="font-mono font-bold text-indigo-700">
-                                                {m.masteryPct}%
-                                              </span>
-                                            )}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              ) : (
-                                <p className="mt-0.5 text-[10px] text-slate-400">
-                                  {unit.plannedTopics
-                                    ? `${unit.plannedTopics} PDFs en Canvas`
-                                    : "Por añadir"}
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Community / Classmate Resources */}
-          <div className="rounded-2xl border border-amber-200/80 bg-white p-4 shadow-xs">
-            <div className="mb-2 flex items-center gap-2">
-              <Users className="h-4 w-4 text-amber-600" />
-              <h2 className="text-xs font-bold uppercase tracking-wide text-slate-900">
-                Recursos compartidos por compañeros
-              </h2>
-            </div>
-            <p className="mb-3 text-xs text-slate-500">
-              Guías externas aportadas por el grupo para{" "}
-              <strong className="text-slate-700">
-                {activeModule?.shortName ?? "esta asignatura"}
-              </strong>
-              .
-            </p>
-
-            {activeModule?.studyGuides && activeModule.studyGuides.length > 0 ? (
-              <div className="space-y-1.5">
-                {activeModule.studyGuides.map((guide) => (
-                  <a
-                    key={guide.url}
-                    href={guide.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs font-semibold text-slate-900 transition hover:border-amber-300 hover:bg-amber-50"
-                  >
-                    <span className="truncate">
-                      {guide.labelEs}
-                      {guide.author ? (
-                        <span className="ml-1.5 font-normal text-slate-500">
-                          · {guide.author}
-                        </span>
-                      ) : null}
-                    </span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-amber-700" />
-                  </a>
-                ))}
+      {/* Mobile Slide-Over Drawer for Courses & Units */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menú de asignaturas y temas"
+        >
+          <div
+            className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="relative z-10 flex h-full w-[86vw] max-w-sm flex-col bg-slate-50 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3">
+              <div className="flex items-center gap-2">
+                <GraduationCap className="h-4 w-4 text-red-600" />
+                <span className="text-sm font-bold text-slate-900">
+                  Temario y progreso
+                </span>
               </div>
-            ) : (
-              <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
-                Aún no hay guías compartidas para esta asignatura.
-              </p>
-            )}
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                aria-label="Cerrar menú"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">{sidebarContent}</div>
           </div>
-        </aside>
+        </div>
+      )}
+
+      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-5 px-3 py-4 sm:gap-6 sm:px-6 sm:py-6 lg:grid-cols-12">
+        {/* Desktop Sidebar (hidden on mobile; lives in drawer instead) */}
+        <aside className="hidden lg:col-span-4 lg:block">{sidebarContent}</aside>
 
         {/* Right Main Content */}
-        <div className="lg:col-span-8">
+        <div className="min-w-0 lg:col-span-8">
           {mainView === "dashboard" ? (
             <StudyDashboard
               store={store}
@@ -606,10 +704,10 @@ export function StudyShell({
               onImportStore={handleImportStore}
             />
           ) : (
-            <article className="space-y-5">
+            <article className="space-y-4 sm:space-y-5">
               {/* Topic Hero Card */}
-              <header className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
+              <header className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:gap-2 sm:text-xs">
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold ${colors.badge}`}
                   >
@@ -622,21 +720,21 @@ export function StudyShell({
                   <span className="font-medium text-slate-600">
                     {activeTopic.unitTitle}
                   </span>
-                  <span className="text-slate-400">›</span>
-                  <span className="font-mono text-[11px] text-slate-500">
+                  <span className="hidden text-slate-400 sm:inline">›</span>
+                  <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
                     {activeTopic.sourcePdf}
                   </span>
                 </div>
 
-                <h2 className="mt-3 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
+                <h2 className="mt-2.5 text-lg font-bold tracking-tight text-slate-950 sm:mt-3 sm:text-2xl">
                   Tema {activeTopic.topicNumber} · {activeTopic.title}
                 </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
                   {activeTopic.subtitle}
                 </p>
 
                 {/* Live Mastery Progress Strip */}
-                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5">
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 sm:px-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <button
                       type="button"
@@ -645,14 +743,14 @@ export function StudyShell({
                       title="Haz clic para ver cómo funciona FSRS y el porcentaje de dominio"
                     >
                       <span>
-                        Dominio de este tema:{" "}
+                        Dominio:{" "}
                         <strong className="font-mono text-slate-950">
                           {activeTopicMetrics.masteryPct} %
                         </strong>{" "}
                         <span className="text-slate-500">
                           ({activeTopicMetrics.status} ·{" "}
                           {activeTopicMetrics.seenCount}/
-                          {activeTopicMetrics.totalCards} tarjetas vistas)
+                          {activeTopicMetrics.totalCards})
                         </span>
                       </span>
                       <HelpCircle className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -671,22 +769,21 @@ export function StudyShell({
                   </div>
                 </div>
 
-                {/* Action Bar (Full-screen Practice Launcher + Metadata) */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                {/* Action Bar */}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
                   <button
                     type="button"
                     onClick={() => launchTopicPractice(activeTopic)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800"
+                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 sm:px-4"
                   >
                     <Brain className="h-4 w-4 text-indigo-300" />
                     <span>
-                      Practicar todo el tema ({activeTopic.cards.length}{" "}
-                      tarjetas)
+                      Practicar tema ({activeTopic.cards.length} tarj.)
                     </span>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700">
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-medium text-slate-700">
                       <Clock className="h-3.5 w-3.5 text-slate-500" />~
                       {activeTopic.estimatedMinutes} min
                     </span>
@@ -695,23 +792,37 @@ export function StudyShell({
                         href={activeTopic.canvasUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-50"
                       >
-                        <span>PDF en Canvas</span>
+                        <span>PDF</span>
                         <ExternalLink className="h-3 w-3 text-slate-400" />
                       </a>
                     )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReportTarget({
+                          topicId: activeTopic.id,
+                          topicTitle: activeTopic.title,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800"
+                      title="Reportar error o sugerencia en este tema"
+                    >
+                      <Flag className="h-3 w-3" />
+                      <span className="hidden sm:inline">Reportar</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 text-sm leading-relaxed text-slate-700">
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700 sm:p-3.5 sm:text-sm">
                   {activeTopic.overview}
                 </div>
 
-                {/* Vertical Table of Contents with per-Apartado Mastery & Practice CTA */}
-                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3.5">
+                {/* Vertical Table of Contents (opens selected Apartado in accordion) */}
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5">
                   <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
-                    Apartados de este tema · Cobertura y dominio
+                    Apartados · toca uno para abrirlo
                   </p>
                   <ol className="divide-y divide-slate-100">
                     {activeTopic.sections.map((sec) => {
@@ -720,22 +831,34 @@ export function StudyShell({
                         sec.id,
                         store,
                       );
+                      const isCurrentOpen = openSectionId === sec.id;
                       return (
                         <li
                           key={sec.id}
-                          className="flex flex-wrap items-center justify-between gap-2 py-2"
+                          className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
                         >
-                          <a
-                            href={`#${sec.id}`}
-                            className="group flex min-w-0 flex-1 items-baseline gap-2.5 text-xs font-medium text-slate-700 transition hover:text-red-700 sm:text-sm"
+                          <button
+                            type="button"
+                            onClick={() => openAndScrollToSection(sec.id)}
+                            className={`group flex min-w-0 flex-1 items-baseline gap-2 text-left text-xs font-medium transition hover:text-red-700 sm:text-sm ${
+                              isCurrentOpen
+                                ? "font-semibold text-slate-950"
+                                : "text-slate-700"
+                            }`}
                           >
-                            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-[11px] font-bold text-slate-700 group-hover:bg-red-50 group-hover:text-red-700">
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[11px] font-bold ${
+                                isCurrentOpen
+                                  ? "bg-red-600 text-white"
+                                  : "bg-slate-100 text-slate-700 group-hover:bg-red-50 group-hover:text-red-700"
+                              }`}
+                            >
                               {sec.number}
                             </span>
-                            <span className="truncate">{sec.title}</span>
-                          </a>
+                            <span className="leading-snug">{sec.title}</span>
+                          </button>
 
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-1.5 pl-7 sm:pl-0">
                             <button
                               type="button"
                               onClick={() => setShowFsrsInfo(true)}
@@ -762,17 +885,28 @@ export function StudyShell({
                     })}
 
                     {/* Glosario TOC Row */}
-                    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <a
-                        href="#glosario"
-                        className="group flex min-w-0 flex-1 items-center gap-2.5 text-xs font-medium text-slate-700 transition hover:text-red-700 sm:text-sm"
+                    <li className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
+                      <button
+                        type="button"
+                        onClick={() => openAndScrollToSection("glosario")}
+                        className={`group flex min-w-0 flex-1 items-center gap-2 text-left text-xs font-medium transition hover:text-red-700 sm:text-sm ${
+                          openSectionId === "glosario"
+                            ? "font-semibold text-slate-950"
+                            : "text-slate-700"
+                        }`}
                       >
-                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-slate-100 font-mono text-[10px] font-bold text-slate-600 group-hover:bg-red-50 group-hover:text-red-700">
+                        <span
+                          className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-bold ${
+                            openSectionId === "glosario"
+                              ? "bg-red-600 text-white"
+                              : "bg-slate-100 text-slate-600 group-hover:bg-red-50 group-hover:text-red-700"
+                          }`}
+                        >
                           AZ
                         </span>
                         <span>Glosario rápido · Emparejar términos</span>
-                      </a>
-                      <div className="flex shrink-0 items-center gap-1.5">
+                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5 pl-7 sm:pl-0">
                         <button
                           type="button"
                           onClick={() => setShowFsrsInfo(true)}
@@ -799,262 +933,370 @@ export function StudyShell({
                 </div>
               </header>
 
-              {/* Numbered Concept Sections */}
-              {activeTopic.sections.map((section) => {
+              {/* Single-Open Accordion of Numbered Concept Sections */}
+              {activeTopic.sections.map((section, idx) => {
                 const secMetrics = getSectionMetrics(
                   activeTopic,
                   section.id,
                   store,
                 );
+                const isOpen = openSectionId === section.id;
+                const nextSectionId =
+                  activeTopic.sections[idx + 1]?.id ?? "glosario";
+                const nextSectionLabel = activeTopic.sections[idx + 1]
+                  ? `Apartado ${activeTopic.sections[idx + 1].number}`
+                  : "Glosario";
+
                 return (
                   <section
                     key={section.id}
                     id={section.id}
-                    className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+                    className={`scroll-mt-20 overflow-hidden rounded-2xl border bg-white shadow-xs transition ${
+                      isOpen ? "border-slate-300" : "border-slate-200"
+                    }`}
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="flex items-baseline gap-2.5">
-                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white">
-                          {section.number}
-                        </span>
-                        <h3 className="text-base font-bold text-slate-950 sm:text-lg">
-                          {section.title}
-                        </h3>
-                      </div>
-
+                    {/* Accordion Toggle Header */}
+                    <div className="flex items-start justify-between gap-2 p-4 sm:p-5">
                       <button
                         type="button"
-                        onClick={() => setShowFsrsInfo(true)}
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold transition hover:opacity-80 ${scorePillClass(secMetrics.status)}`}
-                        title="¿Qué significa este %? Haz clic para ver cómo funciona FSRS"
+                        onClick={() =>
+                          setOpenSectionId((cur) =>
+                            cur === section.id ? null : section.id,
+                          )
+                        }
+                        aria-expanded={isOpen}
+                        className="flex min-w-0 flex-1 items-start gap-2.5 text-left"
                       >
-                        {secMetrics.masteryPct}% · {secMetrics.seenCount}/
-                        {secMetrics.totalCards}
-                      </button>
-                    </div>
-
-                    <p className="mt-3 text-sm leading-relaxed text-slate-700">
-                      {section.intuition}
-                    </p>
-
-                    {section.diagramId && (
-                      <TopicVisual diagramId={section.diagramId} />
-                    )}
-
-                    {section.keyConcepts && section.keyConcepts.length > 0 && (
-                      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                        {section.keyConcepts.map((kc) => (
-                          <div
-                            key={kc.term}
-                            className={`rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 ${
-                              kc.fullWidth ? "sm:col-span-2" : ""
-                            }`}
-                          >
-                            <h4 className="text-xs font-bold text-slate-900 sm:text-sm">
-                              {kc.term}
-                            </h4>
-                            {kc.detail && (
-                              <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                                {kc.detail}
-                              </p>
-                            )}
-                            {kc.bullets && kc.bullets.length > 0 && (
-                              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
-                                {kc.bullets.map((b) => (
-                                  <li key={b.label} className="flex gap-2">
-                                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-                                    <span>
-                                      <strong className="text-slate-900">
-                                        {b.label}:
-                                      </strong>{" "}
-                                      {b.text}
-                                    </span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {section.formulas && section.formulas.length > 0 && (
-                      <div className="mt-4 space-y-3">
-                        {section.formulas.map((f) => (
-                          <div
-                            key={f.name}
-                            className="rounded-xl border border-slate-200 bg-slate-900 p-4 text-slate-100"
-                          >
-                            <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-                              {f.name}
-                            </div>
-
-                            <div className="mt-2.5 space-y-2">
-                              {f.lines.map((line) => (
-                                <div
-                                  key={`${line.label ?? ""}-${line.formula}`}
-                                  className="flex flex-col gap-1 rounded-lg bg-slate-800/70 px-3 py-2 sm:flex-row sm:items-center sm:gap-3"
-                                >
-                                  {line.label && (
-                                    <span className="w-36 shrink-0 text-[11px] font-bold text-slate-300">
-                                      {line.label}
-                                    </span>
-                                  )}
-                                  <code className="overflow-x-auto font-mono text-xs font-semibold text-emerald-300 sm:text-sm">
-                                    {line.formula}
-                                  </code>
-                                </div>
-                              ))}
-                            </div>
-
-                            <ul className="mt-3 space-y-1 text-xs text-slate-300">
-                              {f.annotations.map((ann) => (
-                                <li key={ann} className="flex gap-2">
-                                  <span className="text-slate-500">•</span>
-                                  <span>{ann}</span>
-                                </li>
-                              ))}
-                            </ul>
-                            {f.codeBridge && (
-                              <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-800/90 px-3 py-2 font-mono text-[11px] text-sky-300">
-                                <Code2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                                <span className="overflow-x-auto">
-                                  {f.codeBridge}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {section.examTraps && section.examTraps.length > 0 && (
-                      <div className="mt-4 space-y-2">
-                        {section.examTraps.map((trap) => (
-                          <div
-                            key={trap.title}
-                            className="flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5"
-                          >
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                            <div>
-                              <p className="text-xs font-bold text-amber-950">
-                                Trampa de examen · {trap.title}
-                              </p>
-                              <p className="mt-0.5 text-xs leading-relaxed text-amber-900/90">
-                                {trap.point}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Direct per-Apartado Practice Footer */}
-                    {secMetrics.totalCards > 0 && (
-                      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
-                        <span className="text-xs text-slate-500">
-                          ¿Recién leído? Pon a prueba este apartado ahora
-                          (FSRS).
+                        <span
+                          className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
+                            isOpen
+                              ? "bg-red-600 text-white"
+                              : "bg-slate-900 text-white"
+                          }`}
+                        >
+                          {section.number}
                         </span>
+                        <h3 className="min-w-0 flex-1 text-sm font-bold leading-snug text-slate-950 sm:text-lg">
+                          {section.title}
+                        </h3>
+                      </button>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setShowFsrsInfo(true)}
+                          className={`inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition hover:opacity-80 sm:px-2.5 sm:text-[11px] ${scorePillClass(secMetrics.status)}`}
+                          title="¿Qué significa este %? Haz clic para ver cómo funciona FSRS"
+                        >
+                          {secMetrics.masteryPct}% · {secMetrics.seenCount}/
+                          {secMetrics.totalCards}
+                        </button>
                         <button
                           type="button"
                           onClick={() =>
-                            launchTopicPractice(activeTopic, section.id)
+                            setOpenSectionId((cur) =>
+                              cur === section.id ? null : section.id,
+                            )
                           }
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                          aria-label={isOpen ? "Contraer apartado" : "Abrir apartado"}
+                          className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                         >
-                          <Brain className="h-3.5 w-3.5" />
-                          <span>
-                            Practicar apartado ({secMetrics.totalCards})
-                          </span>
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )}
                         </button>
+                      </div>
+                    </div>
+
+                    {/* Expanded Section Body */}
+                    {isOpen && (
+                      <div className="border-t border-slate-100 px-4 pt-4 pb-5 sm:px-6 sm:pb-6">
+                        <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+                          {section.intuition}
+                        </p>
+
+                        {section.diagramId && (
+                          <TopicVisual diagramId={section.diagramId} />
+                        )}
+
+                        {section.keyConcepts &&
+                          section.keyConcepts.length > 0 && (
+                            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                              {section.keyConcepts.map((kc) => (
+                                <div
+                                  key={kc.term}
+                                  className={`rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 ${
+                                    kc.fullWidth ? "sm:col-span-2" : ""
+                                  }`}
+                                >
+                                  <h4 className="text-xs font-bold text-slate-900 sm:text-sm">
+                                    {kc.term}
+                                  </h4>
+                                  {kc.detail && (
+                                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                      {kc.detail}
+                                    </p>
+                                  )}
+                                  {kc.bullets && kc.bullets.length > 0 && (
+                                    <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                                      {kc.bullets.map((b) => (
+                                        <li key={b.label} className="flex gap-2">
+                                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                                          <span>
+                                            <strong className="text-slate-900">
+                                              {b.label}:
+                                            </strong>{" "}
+                                            {b.text}
+                                          </span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                        {section.formulas && section.formulas.length > 0 && (
+                          <div className="mt-4 space-y-3">
+                            {section.formulas.map((f) => (
+                              <div
+                                key={f.name}
+                                className="rounded-xl border border-slate-200 bg-slate-900 p-3.5 text-slate-100 sm:p-4"
+                              >
+                                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+                                  {f.name}
+                                </div>
+
+                                <div className="mt-2.5 space-y-2">
+                                  {f.lines.map((line) => (
+                                    <div
+                                      key={`${line.label ?? ""}-${line.formula}`}
+                                      className="flex flex-col gap-1 rounded-lg bg-slate-800/70 px-3 py-2 sm:flex-row sm:items-center sm:gap-3"
+                                    >
+                                      {line.label && (
+                                        <span className="shrink-0 text-[11px] font-bold text-slate-300 sm:w-36">
+                                          {line.label}
+                                        </span>
+                                      )}
+                                      <code className="block max-w-full overflow-x-auto font-mono text-xs font-semibold text-emerald-300 sm:text-sm">
+                                        {line.formula}
+                                      </code>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <ul className="mt-3 space-y-1 text-xs text-slate-300">
+                                  {f.annotations.map((ann) => (
+                                    <li key={ann} className="flex gap-2">
+                                      <span className="text-slate-500">•</span>
+                                      <span>{ann}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                                {f.codeBridge && (
+                                  <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-800/90 px-3 py-2 font-mono text-[11px] text-sky-300">
+                                    <Code2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                                    <span className="block min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
+                                      {f.codeBridge}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {section.examTraps && section.examTraps.length > 0 && (
+                          <div className="mt-4 space-y-2">
+                            {section.examTraps.map((trap) => (
+                              <div
+                                key={trap.title}
+                                className="flex gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 sm:p-3.5"
+                              >
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold text-amber-950">
+                                    Trampa de examen · {trap.title}
+                                  </p>
+                                  <p className="mt-0.5 text-xs leading-relaxed text-amber-900/90">
+                                    {trap.point}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Per-Apartado Footer: Report + Practice + Next Section */}
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReportTarget({
+                                topicId: activeTopic.id,
+                                topicTitle: activeTopic.title,
+                                sectionLabel: `Apartado ${section.number} · ${section.title}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-amber-50 hover:text-amber-800"
+                          >
+                            <Flag className="h-3 w-3" />
+                            <span>Reportar error</span>
+                          </button>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {secMetrics.totalCards > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  launchTopicPractice(activeTopic, section.id)
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                              >
+                                <Brain className="h-3.5 w-3.5" />
+                                <span>
+                                  Practicar ({secMetrics.totalCards})
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openAndScrollToSection(nextSectionId)
+                              }
+                              className="inline-flex items-center gap-1 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
+                            >
+                              <span>{nextSectionLabel}</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
                   </section>
                 );
               })}
 
-              {/* Glossary + FSRS Match Launcher */}
+              {/* Collapsible Glossary Section */}
               <section
                 id="glosario"
-                className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6"
+                className={`scroll-mt-20 overflow-hidden rounded-2xl border bg-white shadow-xs transition ${
+                  openSectionId === "glosario"
+                    ? "border-slate-300"
+                    : "border-slate-200"
+                }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-slate-950">
-                        Glosario rápido del tema
-                      </h3>
-                      <button
-                        type="button"
-                        onClick={() => setShowFsrsInfo(true)}
-                        className={`cursor-pointer rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition hover:opacity-80 ${scorePillClass(glossaryMetrics.status)}`}
-                        title="¿Qué significa este %? Haz clic para ver cómo funciona FSRS"
-                      >
-                        {glossaryMetrics.masteryPct}% ·{" "}
-                        {glossaryMetrics.seenCount}/{glossaryMetrics.totalCards}
-                      </button>
-                    </div>
-                    <p className="mt-1 text-xs text-slate-500">
-                      Términos clave en español (inglés) junto con su idea
-                      principal.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {glossaryMetrics.totalCards > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          launchTopicPractice(activeTopic, "glosario")
-                        }
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
-                      >
-                        <Shuffle className="h-3.5 w-3.5" />
-                        <span>
-                          Emparejar glosario ({glossaryMetrics.totalCards})
-                        </span>
-                      </button>
-                    )}
+                <div className="flex items-start justify-between gap-2 p-4 sm:p-5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setOpenSectionId((cur) =>
+                        cur === "glosario" ? null : "glosario",
+                      )
+                    }
+                    aria-expanded={openSectionId === "glosario"}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                  >
+                    <span
+                      className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
+                        openSectionId === "glosario"
+                          ? "bg-red-600 text-white"
+                          : "bg-slate-900 text-white"
+                      }`}
+                    >
+                      AZ
+                    </span>
+                    <h3 className="text-sm font-bold text-slate-950 sm:text-lg">
+                      Glosario rápido del tema
+                    </h3>
+                  </button>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => launchTopicPractice(activeTopic)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                      onClick={() => setShowFsrsInfo(true)}
+                      className={`cursor-pointer rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold transition hover:opacity-80 sm:px-2.5 sm:text-[11px] ${scorePillClass(glossaryMetrics.status)}`}
+                      title="¿Qué significa este %? Haz clic para ver cómo funciona FSRS"
                     >
-                      <Brain className="h-3.5 w-3.5" />
-                      <span>Practicar tema ({activeTopic.cards.length}) →</span>
+                      {glossaryMetrics.masteryPct}% ·{" "}
+                      {glossaryMetrics.seenCount}/{glossaryMetrics.totalCards}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenSectionId((cur) =>
+                          cur === "glosario" ? null : "glosario",
+                        )
+                      }
+                      aria-label="Abrir o contraer glosario"
+                      className="rounded-lg p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                    >
+                      {openSectionId === "glosario" ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
                     </button>
                   </div>
                 </div>
 
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
-                        <th className="py-2 pr-3 font-bold">
-                          Término (ES / EN)
-                        </th>
-                        <th className="py-2 font-bold">
-                          Idea clave / descripción
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
+                {openSectionId === "glosario" && (
+                  <div className="border-t border-slate-100 px-4 pt-4 pb-5 sm:px-6 sm:pb-6">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-slate-500">
+                        Términos clave en español (inglés) junto con su idea
+                        principal.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {glossaryMetrics.totalCards > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              launchTopicPractice(activeTopic, "glosario")
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
+                          >
+                            <Shuffle className="h-3.5 w-3.5" />
+                            <span>
+                              Emparejar ({glossaryMetrics.totalCards})
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => launchTopicPractice(activeTopic)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                        >
+                          <Brain className="h-3.5 w-3.5" />
+                          <span>Practicar tema ({activeTopic.cards.length})</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Responsive Glossary List (cards on mobile, clean table on sm+) */}
+                    <div className="divide-y divide-slate-100">
                       {activeTopic.glossary.map((g) => (
-                        <tr key={g.es}>
-                          <td className="py-2 pr-4 font-semibold text-slate-900">
+                        <div
+                          key={g.es}
+                          className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-baseline sm:gap-4"
+                        >
+                          <div className="shrink-0 text-xs font-semibold text-slate-900 sm:w-60">
                             {g.es}{" "}
                             <span className="font-mono font-normal text-slate-500">
                               ({g.en})
                             </span>
-                          </td>
-                          <td className="py-2 text-slate-600">
+                          </div>
+                          <div className="text-xs leading-relaxed text-slate-600">
                             {g.note ?? "—"}
-                          </td>
-                        </tr>
+                          </div>
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                    </div>
+                  </div>
+                )}
               </section>
             </article>
           )}
@@ -1071,6 +1313,7 @@ export function StudyShell({
           title={practiceSession.title}
           onGradeCard={handleGradeCard}
           onJumpToSection={handleJumpToSection}
+          onReportIssue={(target) => setReportTarget(target)}
           onClose={() => setPracticeSession(null)}
         />
       )}
@@ -1095,6 +1338,14 @@ export function StudyShell({
             setShowSyncModal(false);
             setPrefillSyncKey(null);
           }}
+        />
+      )}
+
+      {/* Report Issue / Feedback Modal */}
+      {reportTarget && (
+        <ReportIssueModal
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
         />
       )}
     </div>

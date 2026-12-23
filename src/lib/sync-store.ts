@@ -72,9 +72,18 @@ export function validateSyncPayload(input: unknown): SyncPayload | null {
 
 let neonSchemaReady = false;
 
-async function ensureNeonSyncSchema() {
+function resolveSyncDatabaseUrl(): string | null {
+  const dedicated = process.env.SYNC_DATABASE_URL?.trim();
+  if (dedicated) return dedicated;
+  if (getStorageMode() === "neon" && process.env.DATABASE_URL?.trim()) {
+    return process.env.DATABASE_URL.trim();
+  }
+  return null;
+}
+
+async function ensureNeonSyncSchema(dbUrl: string) {
   if (neonSchemaReady) return;
-  const sql = neon(process.env.DATABASE_URL!);
+  const sql = neon(dbUrl);
   await sql`
     CREATE TABLE IF NOT EXISTS study_sync_profiles (
       key_hash TEXT PRIMARY KEY,
@@ -85,9 +94,12 @@ async function ensureNeonSyncSchema() {
   neonSchemaReady = true;
 }
 
-async function neonGetSync(keyHash: string): Promise<SyncRecord | null> {
-  await ensureNeonSyncSchema();
-  const sql = neon(process.env.DATABASE_URL!);
+async function neonGetSync(
+  dbUrl: string,
+  keyHash: string,
+): Promise<SyncRecord | null> {
+  await ensureNeonSyncSchema(dbUrl);
+  const sql = neon(dbUrl);
   const rows = (await sql`
     SELECT payload, updated_at
     FROM study_sync_profiles
@@ -107,11 +119,12 @@ async function neonGetSync(keyHash: string): Promise<SyncRecord | null> {
 }
 
 async function neonPutSync(
+  dbUrl: string,
   keyHash: string,
   payload: SyncPayload,
 ): Promise<SyncRecord> {
-  await ensureNeonSyncSchema();
-  const sql = neon(process.env.DATABASE_URL!);
+  await ensureNeonSyncSchema(dbUrl);
+  const sql = neon(dbUrl);
   const nowIso = new Date().toISOString();
   const jsonStr = JSON.stringify(payload);
   await sql`
@@ -123,9 +136,12 @@ async function neonPutSync(
   return { payload, updatedAt: nowIso };
 }
 
-async function neonDeleteSync(keyHash: string): Promise<boolean> {
-  await ensureNeonSyncSchema();
-  const sql = neon(process.env.DATABASE_URL!);
+async function neonDeleteSync(
+  dbUrl: string,
+  keyHash: string,
+): Promise<boolean> {
+  await ensureNeonSyncSchema(dbUrl);
+  const sql = neon(dbUrl);
   const rows = (await sql`
     DELETE FROM study_sync_profiles
     WHERE key_hash = ${keyHash}
@@ -189,9 +205,8 @@ async function mockDeleteSync(keyHash: string): Promise<boolean> {
 
 export async function getSyncProfile(rawKey: string): Promise<SyncRecord | null> {
   const keyHash = hashSyncKey(rawKey);
-  return getStorageMode() === "neon"
-    ? neonGetSync(keyHash)
-    : mockGetSync(keyHash);
+  const dbUrl = resolveSyncDatabaseUrl();
+  return dbUrl ? neonGetSync(dbUrl, keyHash) : mockGetSync(keyHash);
 }
 
 export async function putSyncProfile(
@@ -199,14 +214,12 @@ export async function putSyncProfile(
   payload: SyncPayload,
 ): Promise<SyncRecord> {
   const keyHash = hashSyncKey(rawKey);
-  return getStorageMode() === "neon"
-    ? neonPutSync(keyHash, payload)
-    : mockPutSync(keyHash, payload);
+  const dbUrl = resolveSyncDatabaseUrl();
+  return dbUrl ? neonPutSync(dbUrl, keyHash, payload) : mockPutSync(keyHash, payload);
 }
 
 export async function deleteSyncProfile(rawKey: string): Promise<boolean> {
   const keyHash = hashSyncKey(rawKey);
-  return getStorageMode() === "neon"
-    ? neonDeleteSync(keyHash)
-    : mockDeleteSync(keyHash);
+  const dbUrl = resolveSyncDatabaseUrl();
+  return dbUrl ? neonDeleteSync(dbUrl, keyHash) : mockDeleteSync(keyHash);
 }
