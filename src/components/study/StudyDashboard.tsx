@@ -19,12 +19,18 @@ import {
   Upload,
 } from "lucide-react";
 import { MODULE_COLORS, MODULES } from "@/data/modules";
-import { STUDY_COURSE_OUTLINES, STUDY_TOPICS } from "@/data/study";
+import {
+  getStudyPacksForCourse,
+  STUDY_COURSE_OUTLINES,
+  STUDY_PACKS,
+  STUDY_TOPICS,
+} from "@/data/study";
 import {
   buildDailyQueue,
   buildWeakSpotAiPrompt,
   getCourseMetrics,
   getTopicMetrics,
+  getUnlockedPacksMetrics,
   getWeakSpots,
   parseStudyStore,
   type MasteryStatus,
@@ -78,7 +84,13 @@ export function StudyDashboard({
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
 
   const now = new Date();
-  const dailyQueue = buildDailyQueue(STUDY_TOPICS, store, now);
+  const dailyQueue = buildDailyQueue(
+    STUDY_TOPICS,
+    store,
+    now,
+    20,
+    STUDY_PACKS,
+  );
   const weakDueCount = dailyQueue.filter((q) => q.reason === "weak").length;
   const scheduledDueCount = dailyQueue.length - weakDueCount;
   const totalSeenCards = Object.values(store.cards).filter(
@@ -319,6 +331,12 @@ export function StudyDashboard({
               store,
               now,
             );
+            const coursePacks = getStudyPacksForCourse(outline.courseId);
+            const packsSummary = getUnlockedPacksMetrics(
+              coursePacks,
+              store,
+              now,
+            );
             const hasTopics = courseTopics.length > 0;
 
             return (
@@ -352,7 +370,7 @@ export function StudyDashboard({
                   <div className="mt-3 w-full">
                     <div className="mb-1 flex items-center justify-between text-xs">
                       <span className="font-semibold text-slate-700">
-                        Dominio estimado
+                        Dominio base (Core)
                       </span>
                       <span className="font-mono font-bold text-slate-900">
                         {metrics.masteryPct} %
@@ -364,6 +382,21 @@ export function StudyDashboard({
                         style={{ width: `${metrics.masteryPct}%` }}
                       />
                     </div>
+                    {packsSummary.unlockedCount > 0 && (
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-violet-800">
+                        <span className="font-semibold">
+                          +{packsSummary.unlockedCount}{" "}
+                          {packsSummary.unlockedCount === 1
+                            ? "pack activo"
+                            : "packs activos"}
+                        </span>
+                        <span className="font-mono font-bold">
+                          {packsSummary.metrics.masteryPct} % (
+                          {packsSummary.metrics.seenCount}/
+                          {packsSummary.metrics.totalCards})
+                        </span>
+                      </div>
+                    )}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>
                         Cobertura: {metrics.seenCount}/{metrics.totalCards}{" "}
@@ -452,6 +485,14 @@ export function StudyDashboard({
                         Dominio {spot.avgMasteryPct} % · {spot.totalMisses}{" "}
                         {spot.totalMisses === 1 ? "fallo" : "fallos"}
                       </span>
+                      {spot.highConfidenceMisses > 0 && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                          {spot.highConfidenceMisses}{" "}
+                          {spot.highConfidenceMisses === 1
+                            ? "error de alta confianza"
+                            : "errores de alta confianza"}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
                       {spot.topic.unitTitle} · Tema {spot.topic.topicNumber} —{" "}

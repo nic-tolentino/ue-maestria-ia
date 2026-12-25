@@ -8,7 +8,10 @@ export type StudyDiagramId =
   | "log-scale"
   | "grid-vs-random-interactive"
   | "bayesian-loop"
-  | "nested-cv";
+  | "nested-cv"
+  | "notebook-to-pipeline"
+  | "ml-lineage-triad"
+  | "dag-orchestration-interactive";
 
 export interface StudyFormulaLine {
   label?: string;
@@ -67,6 +70,14 @@ export interface BaseStudyCard {
   prompt: string;
 }
 
+export interface StudyMcqVariant {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  optionRationales?: [string, string, string, string];
+}
+
 export interface StudyMcqCard extends BaseStudyCard {
   type: "mcq";
   isScenario?: boolean; // Practical scenario / diagnostic question
@@ -75,6 +86,10 @@ export interface StudyMcqCard extends BaseStudyCard {
   explanation: string;
   /** 1-to-1 rationale per option explaining why each choice is right or wrong */
   optionRationales?: [string, string, string, string];
+  /** Optional sibling transfer scenarios sharing the same FSRS concept ID */
+  variants?: StudyMcqVariant[];
+  /** Optional flag marking a core concept ideal for the Pre-Study Diagnostic */
+  isPretestCore?: boolean;
 }
 
 export interface StudyMultiSelectCard extends BaseStudyCard {
@@ -123,10 +138,35 @@ export interface StudyTopic {
   cards: StudyCard[];
 }
 
+export interface StudyUnitResource {
+  id: string;
+  title: string;
+  author: string; // e.g. "Milton Douglas" or "Universidad Europea (Canvas)"
+  kind: "interactive-guide" | "pdf" | "video" | "notes";
+  url: string;
+  description?: string;
+}
+
+export type StudyPackKind = "companion" | "deep-dive" | "discrimination";
+
+export interface StudyQuestionPack {
+  id: string; // e.g. "ml-u5-discrimination"
+  courseId: string;
+  unitNumber: number;
+  topicId?: string;
+  resourceId?: string;
+  title: string;
+  subtitle: string;
+  author?: string;
+  kind: StudyPackKind;
+  cards: StudyCard[];
+}
+
 export interface StudyUnitOutline {
   unitNumber: number;
   title: string;
   plannedTopics?: number;
+  resources?: StudyUnitResource[];
 }
 
 export interface StudyCourseOutline {

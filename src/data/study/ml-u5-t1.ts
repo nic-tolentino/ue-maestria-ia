@@ -904,6 +904,7 @@ export const ML_U5_T1: StudyTopic = {
       id: "ml-u5-t1-s4-q1",
       type: "mcq",
       isScenario: true,
+      isPretestCore: true,
       sectionId: "metricas-clasificacion",
       topic: "Métrica prioritaria cuando omitir un positivo es grave",
       difficulty: 1,
@@ -923,6 +924,27 @@ export const ML_U5_T1: StudyTopic = {
         "Correcta: Recall (TPR) maximiza la detección de positivos reales reduciendo los peligrosos falsos negativos (FN).",
         "Incorrecta: Accuracy trata por igual FP y FN, ignorando la asimetría de costes del diagnóstico médico.",
         "Incorrecta: Log Loss evalúa calibración de probabilidades en todas las clases, no únicamente los falsos positivos.",
+      ],
+      variants: [
+        {
+          prompt:
+            "Caso práctico: Un sensor predice fallos críticos en turbinas de avión. Omitir un fallo real (FN) puede causar un accidente, mientras que una falsa alarma (FP) solo cuesta una inspección rutinaria de 10 minutos. ¿Qué métrica priorizas?",
+          options: [
+            "Recall (TPR), porque maximiza la detección de fallos reales reduciendo los FN.",
+            "Precision, porque reduce el número total de inspecciones rutinarias preventivas.",
+            "Accuracy, porque garantiza equilibrio automático cuando los fallos son muy raros.",
+            "Especificidad, porque únicamente mide qué proporción de fallos críticos se detectan.",
+          ],
+          correctIndex: 0,
+          explanation:
+            "Igual que en cribado médico, cuando dejar pasar un positivo real (FN) tiene un coste catastrófico frente a una revisión barata (FP), la prioridad es maximizar Recall = VP / (VP + FN).",
+          optionRationales: [
+            "Correcta: Recall minimiza los falsos negativos (fallos críticos sin detectar).",
+            "Incorrecta: Precision prioriza evitar falsas alarmas (FP), pero aquí una inspección rápida es asumible.",
+            "Incorrecta: Accuracy ignora costes asimétricos y falla cuando los incidentes son poco frecuentes.",
+            "Incorrecta: Especificidad mide el descarte de negativos sanos VN/(VN+FP), no la detección de fallos reales.",
+          ],
+        },
       ],
     },
     {
@@ -1064,6 +1086,7 @@ export const ML_U5_T1: StudyTopic = {
       id: "ml-u5-t1-q3",
       type: "mcq",
       isScenario: true,
+      isPretestCore: true,
       sectionId: "curvas-roc-pr",
       topic: "ROC-AUC vs. PR-AUC en desbalance extremo",
       difficulty: 2,
@@ -1083,6 +1106,27 @@ export const ML_U5_T1: StudyTopic = {
         "Correcta: PR-AUC evalúa Precision frente a Recall sin usar VN, revelando de inmediato el exceso de falsas alarmas.",
         "Incorrecta: R² es una métrica de regresión y no sirve para diagnosticar falsas alarmas en clasificación.",
         "Incorrecta: Leave-One-Out es un esquema de partición, no una métrica ni cura contra el desbalanceo.",
+      ],
+      variants: [
+        {
+          prompt:
+            "Caso práctico: En un hospital analizas una enfermedad rara (0,3 % de prevalencia). Dos modelos empatan con ROC-AUC = 0,95, pero uno genera cuatro veces más falsas alarmas. ¿Qué curva distingue mejor al ganador?",
+          options: [
+            "La curva de aprendizaje de entrenamiento, porque solo evalúa el sesgo sobre Train.",
+            "La matriz de correlación entre variables, porque sustituye a las métricas de clase.",
+            "La curva Precision-Recall (PR-AUC), porque mide Precision sin diluirse con los VN.",
+            "El error cuadrático medio (MSE), porque castiga al cuadrado las clases minoritarias.",
+          ],
+          correctIndex: 2,
+          explanation:
+            "Con 99,7 % de sanos (VN enormes), el eje X de ROC (FPR = FP/(FP+VN)) apenas se mueve ante falsas alarmas. PR-AUC se enfoca en Precision y Recall sin usar VN, mostrando claramente quién genera menos falsas alarmas.",
+          optionRationales: [
+            "Incorrecta: La curva de entrenamiento no mide rendimiento real fuera de muestra ni falsas alarmas.",
+            "Incorrecta: La correlación entre features no evalúa el rendimiento de un clasificador.",
+            "Correcta: PR-AUC ignora los VN masivos y refleja directamente el impacto de las falsas alarmas en Precision.",
+            "Incorrecta: MSE es una métrica de regresión continua, no de clasificación con clases raras.",
+          ],
+        },
       ],
     },
     {

@@ -67,7 +67,11 @@ Evitar tarjetas abiertas de tipo *"piensa la respuesta y júzgate tú mismo"*. U
 - **Explicación útil por opción (`optionRationales`) tras responder:**
   - Además de la explicación resumen (`explanation`), incluir `optionRationales` (1 a 1 con cada opción) en todas las preguntas `mcq` y `multi`.
   - Para cada distractor incorrecto, explicar concretamente **qué significa ese término en realidad o por qué falla en ese escenario**, para que cualquier error genere aprendizaje inmediato.
-- **Experiencia de práctica en modo enfoque (pantalla completa):**
+- **Experiencia de práctica y ciencia del aprendizaje (FSRS + Bjork / ICAP):**
   - Practicar siempre en diálogo modal a pantalla completa para evitar cambiar de pestaña y mirar el resumen durante la pregunta.
   - **Aleatorización automática:** tanto el orden de las preguntas como el orden de las opciones de respuesta (en opción única, selección múltiple y ambas columnas de emparejar) se barajan en cada sesión/intento.
+  - **Variantes de transferencia (`variants[]`):** en conceptos clave de examen (`mcq`), incluir al menos 1 escenario hermano distinto compartiendo el mismo `card.id` de FSRS. Al repasar (2º/3º intento), la plataforma rota automáticamente a la variante para evaluar transferencia real y no memorización literal del enunciado.
+  - **Diagnóstico previo (`Pre-Study Diagnostic`):** marcar 2 preguntas núcleo de apartados distintos con `isPretestCore: true` en cada Tema; junto con 1 bloque de glosario conforman el diagnóstico opcional de 3 preguntas (sin impacto en FSRS) antes de leer.
+  - **Calibración de confianza e hipercorrección:** el usuario puede marcar opcionalmente `Seguro / Dudo` antes de responder; los errores de alta confianza reciben alerta de hipercorrección y prioridad automática en **Puntos débiles**.
+  - **Packs desbloqueables y recursos de compañeros:** las guías de compañeros y PDFs oficiales se integran en el **Unit Hub** (`resources[]`), y los bancos extra o packs de discriminación intercalada (`No confundir X con Y`) se gestionan como `StudyQuestionPack` desbloqueables/pausables sin alterar el porcentaje de **Dominio base (Core)**.
   - **Telemetría anónima de dificultad:** tras responder cada pregunta, se muestra la distribución anónima de la clase (`Fallo`, `Difícil`, `Bien`, `Fácil`) para detectar preguntas exigentes y enfocar el repaso de examen.

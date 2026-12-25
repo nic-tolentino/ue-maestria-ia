@@ -994,6 +994,360 @@ function NestedCvVisual() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 10. Notebook → Script → Pipeline Visual                                    */
+/* -------------------------------------------------------------------------- */
+
+function NotebookToPipelineVisual() {
+  const stages = [
+    {
+      step: "1 · Exploración",
+      title: "Notebook",
+      badge: "Flexible pero frágil",
+      badgeCls: "bg-amber-100 text-amber-900",
+      borderCls: "border-amber-200 bg-amber-50/40",
+      points: [
+        "Ideal para explorar datos, probar hipótesis y visualizar.",
+        "Riesgo operativo: orden de celdas, estado oculto y rutas locales.",
+      ],
+    },
+    {
+      step: "2 · Lógica estable",
+      title: "Script modular",
+      badge: "Lineal y repetible",
+      badgeCls: "bg-sky-100 text-sky-900",
+      borderCls: "border-sky-200 bg-sky-50/40",
+      points: [
+        "Traslada funciones maduras fuera del notebook.",
+        "Ejecución secuencial sin estado oculto; externaliza parámetros.",
+      ],
+    },
+    {
+      step: "3 · Producción reproducible",
+      title: "Pipeline automatizado",
+      badge: "Trazable y validado",
+      badgeCls: "bg-emerald-100 text-emerald-900",
+      borderCls: "border-emerald-200 bg-emerald-50/40",
+      points: [
+        "Define etapas, entradas, salidas, dependencias y validaciones.",
+        "Conserva artefactos, métricas y criterios de aceptación explícitos.",
+      ],
+    },
+  ];
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Evolución progresiva del notebook al pipeline
+      </p>
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        {stages.map((st) => (
+          <div
+            key={st.title}
+            className={`rounded-xl border p-3.5 ${st.borderCls}`}
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                {st.step}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${st.badgeCls}`}
+              >
+                {st.badge}
+              </span>
+            </div>
+            <div className="mt-1 text-sm font-extrabold text-slate-950">
+              {st.title}
+            </div>
+            <ul className="mt-2 space-y-1 text-xs leading-snug text-slate-700">
+              {st.points.map((pt) => (
+                <li key={pt} className="flex gap-1.5">
+                  <span className="text-slate-400">•</span>
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-[11px] sm:grid-cols-4">
+        <div>
+          <span className="block font-bold text-slate-500">Pasos</span>
+          <span className="text-rose-700">Implícitos</span> →{" "}
+          <strong className="text-emerald-800">Etapas definidas</strong>
+        </div>
+        <div>
+          <span className="block font-bold text-slate-500">Configuración</span>
+          <span className="text-rose-700">Local</span> →{" "}
+          <strong className="text-emerald-800">Registrada</strong>
+        </div>
+        <div>
+          <span className="block font-bold text-slate-500">Control</span>
+          <span className="text-rose-700">Revisión manual</span> →{" "}
+          <strong className="text-emerald-800">Validaciones auto.</strong>
+        </div>
+        <div>
+          <span className="block font-bold text-slate-500">Salidas</span>
+          <span className="text-rose-700">Dispersas</span> →{" "}
+          <strong className="text-emerald-800">Artefactos trazables</strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 11. ML Lineage Triad & Artifact Registry Visual                            */
+/* -------------------------------------------------------------------------- */
+
+function MlLineageTriadVisual() {
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Trazabilidad completa (tríada versionada → run → registro)
+      </p>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="rounded-xl border border-indigo-200 bg-white p-3">
+          <div className="text-[10px] font-bold uppercase text-indigo-700">
+            1. Código
+          </div>
+          <div className="mt-0.5 text-xs font-bold text-slate-900">
+            Commit Git exacto
+          </div>
+          <p className="mt-1 text-[11px] text-slate-600">
+            Versión del pipeline, transformaciones y scripts de evaluación.
+          </p>
+        </div>
+        <div className="rounded-xl border border-sky-200 bg-white p-3">
+          <div className="text-[10px] font-bold uppercase text-sky-700">
+            2. Datos
+          </div>
+          <div className="mt-0.5 text-xs font-bold text-slate-900">
+            Snapshot / Hash / Versión
+          </div>
+          <p className="mt-1 text-[11px] text-slate-600">
+            Dataset exacto validado con contrato de datos antes de entrenar.
+          </p>
+        </div>
+        <div className="rounded-xl border border-violet-200 bg-white p-3">
+          <div className="text-[10px] font-bold uppercase text-violet-700">
+            3. Configuración y Entorno
+          </div>
+          <div className="mt-0.5 text-xs font-bold text-slate-900">
+            YAML + Semillas + Libs
+          </div>
+          <p className="mt-1 text-[11px] text-slate-600">
+            Hiperparámetros, umbrales, versiones de librerías y hardware.
+          </p>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-center text-xs font-bold text-slate-400">
+        ↓ Vinculados dentro de cada ejecución (Run trazable — incluso si falla) ↓
+      </div>
+
+      <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold text-emerald-950">
+            Registro de modelos y artefactos (sin sobrescribir versiones)
+          </span>
+          <div className="flex flex-wrap gap-1 text-[10px] font-bold">
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">
+              Candidato
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">
+              Validado
+            </span>
+            <span className="rounded-full bg-rose-100 px-2 py-0.5 text-rose-900">
+              Rechazado
+            </span>
+            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-700">
+              Archivado
+            </span>
+          </div>
+        </div>
+        <p className="mt-1.5 text-xs text-emerald-900/90">
+          Guarda el paquete completo: <strong>modelo + pipeline de preprocesamiento + configuración + métricas + matriz de confusión + informes de validación</strong>.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 12. Interactive DAG Orchestration & Failure Policy Simulator               */
+/* -------------------------------------------------------------------------- */
+
+type DagScenarioKey = "clean" | "transient" | "bad_schema" | "below_baseline";
+type DagNodeStatus = "ok" | "retried_ok" | "blocked" | "failed" | "rejected";
+
+function DagOrchestrationVisual() {
+  const [scenario, setScenario] = useState<DagScenarioKey>("clean");
+
+  const scenarios: Record<
+    DagScenarioKey,
+    {
+      label: string;
+      summary: string;
+      tone: string;
+      nodes: Array<{
+        id: string;
+        title: string;
+        status: DagNodeStatus;
+        note: string;
+      }>;
+    }
+  > = {
+    clean: {
+      label: "Ejecución limpia",
+      summary:
+        "Todas las dependencias se cumplen en orden: el candidato supera F1_baseline + δ y pasa a estado «Validado» en el registro.",
+      tone: "border-emerald-200 bg-emerald-50/70 text-emerald-950",
+      nodes: [
+        { id: "1", title: "Ingesta", status: "ok", note: "Snapshot v4 leído" },
+        { id: "2", title: "Validar datos", status: "ok", note: "Contrato OK" },
+        { id: "3", title: "Entrenar", status: "ok", note: "Pipeline + fit" },
+        { id: "4", title: "Evaluar", status: "ok", note: "F1 = 0,86" },
+        { id: "5", title: "Puerta +δ", status: "ok", note: "≥ 0,83 + 0,02" },
+        { id: "6", title: "Registro", status: "ok", note: "Candidato válido" },
+      ],
+    },
+    transient: {
+      label: "Fallo transitorio (red)",
+      summary:
+        "La fuente de datos falló 1 vez por corte temporal de red: el orquestador aplica un reintento automático (retry), la ingesta se recupera y el DAG continúa normalmente.",
+      tone: "border-sky-200 bg-sky-50/70 text-sky-950",
+      nodes: [
+        {
+          id: "1",
+          title: "Ingesta",
+          status: "retried_ok",
+          note: "Retry 2/3 → OK",
+        },
+        { id: "2", title: "Validar datos", status: "ok", note: "Contrato OK" },
+        { id: "3", title: "Entrenar", status: "ok", note: "Pipeline + fit" },
+        { id: "4", title: "Evaluar", status: "ok", note: "F1 = 0,86" },
+        { id: "5", title: "Puerta +δ", status: "ok", note: "Supera umbral" },
+        { id: "6", title: "Registro", status: "ok", note: "Candidato válido" },
+      ],
+    },
+    bad_schema: {
+      label: "Esquema inválido",
+      summary:
+        "Aparecen ingresos negativos y edades fuera de rango: la validación de datos falla SIN reintentos inútiles, dispara una alerta y BLOQUEA el entrenamiento para evitar aprender de datos corruptos.",
+      tone: "border-rose-200 bg-rose-50/70 text-rose-950",
+      nodes: [
+        { id: "1", title: "Ingesta", status: "ok", note: "Snapshot v5 leído" },
+        {
+          id: "2",
+          title: "Validar datos",
+          status: "failed",
+          note: "Error crítico · Alerta",
+        },
+        { id: "3", title: "Entrenar", status: "blocked", note: "Bloqueado" },
+        { id: "4", title: "Evaluar", status: "blocked", note: "Bloqueado" },
+        { id: "5", title: "Puerta +δ", status: "blocked", note: "Bloqueado" },
+        { id: "6", title: "Registro", status: "blocked", note: "Sin modelo" },
+      ],
+    },
+    below_baseline: {
+      label: "Peor que baseline",
+      summary:
+        "Éxito técnico ≠ validez del modelo: el pipeline terminó sin errores de código, pero el candidato (F1 = 0,81) no supera F1_baseline + δ (0,85) y queda registrado como «Rechazado».",
+      tone: "border-amber-200 bg-amber-50/70 text-amber-950",
+      nodes: [
+        { id: "1", title: "Ingesta", status: "ok", note: "Snapshot v6 leído" },
+        { id: "2", title: "Validar datos", status: "ok", note: "Contrato OK" },
+        { id: "3", title: "Entrenar", status: "ok", note: "Fin sin error" },
+        { id: "4", title: "Evaluar", status: "ok", note: "F1 = 0,81" },
+        {
+          id: "5",
+          title: "Puerta +δ",
+          status: "rejected",
+          note: "0,81 < 0,85",
+        },
+        {
+          id: "6",
+          title: "Registro",
+          status: "rejected",
+          note: "Rechazado (trazado)",
+        },
+      ],
+    },
+  };
+
+  const active = scenarios[scenario];
+
+  const statusClasses: Record<DagNodeStatus, string> = {
+    ok: "border-emerald-300 bg-emerald-50 text-emerald-950",
+    retried_ok: "border-sky-400 bg-sky-50 text-sky-950",
+    failed: "border-rose-400 bg-rose-50 text-rose-950",
+    blocked: "border-dashed border-slate-300 bg-slate-100/80 text-slate-400",
+    rejected: "border-amber-400 bg-amber-50 text-amber-950",
+  };
+
+  return (
+    <div className="mt-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-indigo-600" />
+          <h4 className="text-xs font-bold uppercase tracking-wide text-indigo-950 sm:text-sm">
+            Simulador interactivo · Orquestación DAG, reintentos y puertas de
+            calidad
+          </h4>
+        </div>
+      </div>
+
+      {/* Scenario Selector */}
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {(Object.keys(scenarios) as DagScenarioKey[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setScenario(key)}
+            className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+              scenario === key
+                ? "border-slate-900 bg-slate-900 text-white"
+                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {scenarios[key].label}
+          </button>
+        ))}
+      </div>
+
+      {/* DAG Nodes */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {active.nodes.map((node) => (
+          <div
+            key={node.id}
+            className={`rounded-xl border-2 p-2.5 text-center transition ${statusClasses[node.status]}`}
+          >
+            <div className="font-mono text-[10px] font-bold opacity-60">
+              Paso {node.id}
+            </div>
+            <div className="mt-0.5 text-xs font-extrabold leading-tight">
+              {node.title}
+            </div>
+            <div className="mt-1 text-[10px] font-semibold leading-tight opacity-85">
+              {node.note}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div
+        className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${active.tone}`}
+      >
+        <strong>Comportamiento del DAG:</strong> {active.summary}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Dispatcher                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1019,5 +1373,11 @@ export function TopicVisual({ diagramId }: { diagramId: StudyDiagramId }) {
       return <BayesianLoopVisual />;
     case "nested-cv":
       return <NestedCvVisual />;
+    case "notebook-to-pipeline":
+      return <NotebookToPipelineVisual />;
+    case "ml-lineage-triad":
+      return <MlLineageTriadVisual />;
+    case "dag-orchestration-interactive":
+      return <DagOrchestrationVisual />;
   }
 }

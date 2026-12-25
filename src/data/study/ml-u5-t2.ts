@@ -555,6 +555,7 @@ export const ML_U5_T2: StudyTopic = {
       id: "ml-u5-t2-s2-q1",
       type: "mcq",
       isScenario: true,
+      isPretestCore: true,
       sectionId: "espacio-escalas",
       topic: "Escala lineal vs. log-uniforme para learning rate",
       difficulty: 2,
@@ -574,6 +575,27 @@ export const ML_U5_T2: StudyTopic = {
         "Incorrecta: Una distribución uniforme muestrea todo el intervalo por igual en distancia absoluta, sin bloquear nada.",
         "Correcta: Como [0,01 · 0,1] ocupa el 90 % de la longitud lineal, casi todas las pruebas caen arriba.",
         "Incorrecta: Las distribuciones continuas uniformes no discretizan en potencias de dos.",
+      ],
+      variants: [
+        {
+          prompt:
+            "Caso práctico: Vas a optimizar la penalización C de una SVM entre 0,01 y 1000 con Random Search. ¿Por qué conviene muestrear C en escala log-uniforme en lugar de lineal?",
+          options: [
+            "Para repartir pruebas por igual en cada orden de magnitud sin concentrarlas arriba.",
+            "Porque Random Search rechaza valores menores que 1 cuando usa distribución lineal.",
+            "Porque la escala log-uniforme convierte C en un hiperparámetro categórico binario.",
+            "Para que el 90 % de las pruebas se concentren entre 100 y 1000 exclusivamente.",
+          ],
+          correctIndex: 0,
+          explanation:
+            "En escala lineal sobre [0,01 · 1000], casi el 90 % de las muestras caerían entre 100 y 1000, dejando sin explorar [0,01 · 10]. La escala log-uniforme da igual probabilidad a cada década.",
+          optionRationales: [
+            "Correcta: La escala log-uniforme equilibra todos los órdenes de magnitud (0,01–0,1, 0,1–1, 1–10, etc.).",
+            "Incorrecta: La distribución lineal sí permite valores < 1, pero casi nunca los elige por su peso diminuto.",
+            "Incorrecta: C sigue siendo un hiperparámetro continuo positivo; solo cambia su distribución de muestreo.",
+            "Incorrecta: Concentrar el 90 % arriba es exactamente el defecto de la escala lineal, no el objetivo.",
+          ],
+        },
       ],
     },
     {
@@ -838,6 +860,7 @@ export const ML_U5_T2: StudyTopic = {
       id: "ml-u5-t2-s4-q3",
       type: "mcq",
       isScenario: true,
+      isPretestCore: true,
       sectionId: "optimizacion-bayesiana",
       topic: "Cuándo conviene usar optimización bayesiana",
       difficulty: 1,
@@ -857,6 +880,27 @@ export const ML_U5_T2: StudyTopic = {
         "Incorrecta: El modelo real sigue entrenándose en GPU en cada iteración; lo que reduce es el número de pruebas.",
         "Incorrecta: Solo necesita unas pocas configuraciones iniciales para ajustar el primer modelo sustituto.",
         "Incorrecta: Las evaluaciones muy ruidosas son precisamente una de las limitaciones de la optimización bayesiana.",
+      ],
+      variants: [
+        {
+          prompt:
+            "Caso práctico: Ajustas un modelo de gradient boosting sobre 4 millones de filas (18 min por ejecución) con un máximo de 25 pruebas. ¿Qué ventaja decisiva ofrece la optimización bayesiana frente a Random Search?",
+          options: [
+            "Ignora los resultados anteriores para que cada prueba sea totalmente independiente.",
+            "Usa un modelo sustituto sobre el historial para enfocar las pruebas en buenas zonas.",
+            "Evalúa todas las combinaciones discretas de la rejilla en una sola iteración paralela.",
+            "Suprime la necesidad de usar conjunto de validación durante la búsqueda de hiperparámetros.",
+          ],
+          correctIndex: 1,
+          explanation:
+            "A diferencia de Random Search (no informado), la optimización bayesiana construye un modelo sustituto a partir de las pruebas previas y usa una función de adquisición para exprimir al máximo presupuestos pequeños y caros.",
+          optionRationales: [
+            "Incorrecta: Ignorar el historial describe justamente a Random Search, no a la optimización bayesiana.",
+            "Correcta: Aprender de cada evaluación previa ahorra cómputo cuando cada entrenamiento es muy caro.",
+            "Incorrecta: Recorrer todas las combinaciones de una rejilla es Grid Search, inviable con 25 pruebas en alta dimensión.",
+            "Incorrecta: Toda búsqueda de hiperparámetros sigue evaluándose siempre en validación (o CV).",
+          ],
+        },
       ],
     },
     {

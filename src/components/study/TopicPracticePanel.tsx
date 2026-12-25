@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
   ChevronRight,
+  Compass,
   Flag,
   RotateCcw,
+  ShieldAlert,
   Sparkles,
   X,
   XCircle,
@@ -16,6 +19,7 @@ import {
 import { MODULES } from "@/data/modules";
 import {
   previewCardIntervals,
+  type AnswerConfidence,
   type StudyGrade,
   type StudyProgressStore,
 } from "@/lib/study-srs";
@@ -28,12 +32,14 @@ import type {
   StudyMatchCard,
   StudyMcqCard,
   StudyMultiSelectCard,
+  StudyQuestionPack,
   StudyTopic,
 } from "@/types/study";
 import type { ReportTarget } from "./ReportIssueModal";
 
 export interface PracticeQueueItem {
-  topic: StudyTopic;
+  topic?: StudyTopic;
+  pack?: StudyQuestionPack;
   card: StudyCard;
   reason?: "weak" | "due" | "new";
 }
@@ -42,9 +48,13 @@ interface TopicPracticeModalProps {
   items: PracticeQueueItem[];
   store: StudyProgressStore;
   cardStats: CardStatsMap;
-  mode: "topic" | "daily";
+  mode: "topic" | "daily" | "pretest";
   title: string;
-  onGradeCard: (cardId: string, grade: StudyGrade) => void;
+  onGradeCard: (
+    cardId: string,
+    grade: StudyGrade,
+    confidence?: AnswerConfidence,
+  ) => void;
   onJumpToSection: (topic: StudyTopic, sectionId: string) => void;
   onReportIssue: (target: ReportTarget) => void;
   onClose: () => void;
@@ -73,15 +83,120 @@ function shuffleOrder(length: number, avoidSameAs?: number[]): number[] {
   return arr;
 }
 
+/** Resolve which variant of an MCQ to show based on prior FSRS rep count. */
+function resolveMcqVariant(
+  card: StudyMcqCard,
+  priorReps: number,
+  isPretest: boolean,
+): {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  optionRationales?: [string, string, string, string];
+  variantNumber: number; // 0 = primary, 1+ = transfer variant
+} {
+  if (isPretest || !card.variants || card.variants.length === 0) {
+    return {
+      prompt: card.prompt,
+      options: card.options,
+      correctIndex: card.correctIndex,
+      explanation: card.explanation,
+      optionRationales: card.optionRationales,
+      variantNumber: 0,
+    };
+  }
+  const poolSize = 1 + card.variants.length;
+  const idx = priorReps % poolSize;
+  if (idx === 0) {
+    return {
+      prompt: card.prompt,
+      options: card.options,
+      correctIndex: card.correctIndex,
+      explanation: card.explanation,
+      optionRationales: card.optionRationales,
+      variantNumber: 0,
+    };
+  }
+  const v = card.variants[idx - 1];
+  return {
+    prompt: v.prompt,
+    options: v.options,
+    correctIndex: v.correctIndex,
+    explanation: v.explanation,
+    optionRationales: v.optionRationales,
+    variantNumber: idx,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Optional 1-Tap Pre-Answer Confidence Selector                              */
+/* -------------------------------------------------------------------------- */
+
+function ConfidencePicker({
+  confidence,
+  onChange,
+}: {
+  confidence: AnswerConfidence | null;
+  onChange: (next: AnswerConfidence | null) => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-[11px]">
+      <span className="font-medium text-slate-600">
+        Seguridad antes de responder{" "}
+        <span className="text-slate-400">(opcional · calibra errores)</span>:
+      </span>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => onChange(confidence === "high" ? null : "high")}
+          className={`rounded-lg border px-2.5 py-1 font-semibold transition ${
+            confidence === "high"
+              ? "border-emerald-600 bg-emerald-600 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+          }`}
+        >
+          Seguro
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(confidence === "low" ? null : "low")}
+          className={`rounded-lg border px-2.5 py-1 font-semibold transition ${
+            confidence === "low"
+              ? "border-amber-500 bg-amber-500 text-white"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+          }`}
+        >
+          Dudo
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Hypercorrection Banner (High-Confidence Error Alert)                       */
+/* -------------------------------------------------------------------------- */
+
+function HypercorrectionCallout() {
+  return (
+    <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-100/70 px-3.5 py-2.5 text-xs text-rose-950">
+      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+      <p className="leading-relaxed">
+        <strong>Trampa de alta confianza (Hipercorrección):</strong> marcaste
+        «Seguro» pero fallaste. Este es el tipo de error más peligroso en
+        examen — y el que mejor se corrige al leer el porqué justo ahora. Queda
+        priorizado en tus <strong>Puntos débiles</strong>.
+      </p>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /* Community Difficulty Distribution Bar (shown after answering)              */
 /* -------------------------------------------------------------------------- */
 
-function CardStatsDistribution({
-  stats,
-}: {
-  stats?: CardDifficultyStats;
-}) {
+function CardStatsDistribution({ stats }: { stats?: CardDifficultyStats }) {
   const total = stats?.total ?? 0;
 
   if (total === 0) {
@@ -194,53 +309,66 @@ function CardStatsDistribution({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Single-Choice MCQ Runner (shuffles options on every render/mount)          */
+/* Single-Choice MCQ Runner (supports Concept Variants + Confidence + Pretest)*/
 /* -------------------------------------------------------------------------- */
 
 function McqRunner({
-  card,
+  options,
+  correctIndex,
+  explanation,
+  optionRationales,
   intervals,
   stats,
+  isPretest,
   onAutoMiss,
   onCommitGrade,
   onAdvanceAfterMiss,
+  onPretestNext,
   onOpenTheory,
   onAnswered,
   isLast,
 }: {
-  card: StudyMcqCard;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  optionRationales?: [string, string, string, string];
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
-  onAutoMiss: () => void;
-  onCommitGrade: (grade: StudyGrade) => void;
+  isPretest: boolean;
+  onAutoMiss: (confidence?: AnswerConfidence) => void;
+  onCommitGrade: (grade: StudyGrade, confidence?: AnswerConfidence) => void;
   onAdvanceAfterMiss: () => void;
-  onOpenTheory: () => void;
+  onPretestNext: (passed: boolean) => void;
+  onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
 }) {
-  const [optionOrder] = useState<number[]>(() =>
-    shuffleOrder(card.options.length),
-  );
+  const [optionOrder] = useState<number[]>(() => shuffleOrder(options.length));
+  const [confidence, setConfidence] = useState<AnswerConfidence | null>(null);
   const [selectedOrigIdx, setSelectedOrigIdx] = useState<number | null>(null);
 
   const answered = selectedOrigIdx !== null;
-  const isCorrectSelection = selectedOrigIdx === card.correctIndex;
+  const isCorrectSelection = selectedOrigIdx === correctIndex;
 
   const handlePick = (origIdx: number) => {
     if (answered) return;
     setSelectedOrigIdx(origIdx);
     onAnswered();
-    if (origIdx !== card.correctIndex) {
-      onAutoMiss();
+    if (!isPretest && origIdx !== correctIndex) {
+      onAutoMiss(confidence ?? undefined);
     }
   };
 
   return (
-    <div className="mt-5 space-y-2.5">
+    <div className="mt-4 space-y-2.5">
+      {!answered && !isPretest && (
+        <ConfidencePicker confidence={confidence} onChange={setConfidence} />
+      )}
+
       {optionOrder.map((origIdx, displayIdx) => {
-        const opt = card.options[origIdx];
+        const opt = options[origIdx];
         const isSelected = selectedOrigIdx === origIdx;
-        const isCorrect = origIdx === card.correctIndex;
+        const isCorrect = origIdx === correctIndex;
 
         let btnStyle =
           "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50";
@@ -256,7 +384,7 @@ function McqRunner({
         }
 
         const letter = String.fromCharCode(65 + displayIdx);
-        const rationale = card.optionRationales?.[origIdx];
+        const rationale = optionRationales?.[origIdx];
 
         return (
           <button
@@ -297,6 +425,10 @@ function McqRunner({
 
       {answered && (
         <div className="mt-4 space-y-3">
+          {!isPretest && !isCorrectSelection && confidence === "high" && (
+            <HypercorrectionCallout />
+          )}
+
           <div
             className={`rounded-xl border p-4 text-sm leading-relaxed ${
               isCorrectSelection
@@ -306,31 +438,50 @@ function McqRunner({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold">
-                {isCorrectSelection
-                  ? "¡Correcto! ¿Qué tan fácil te resultó recordarlo?"
-                  : "Incorrecto — programada de nuevo para mañana (1 día):"}
+                {isPretest
+                  ? isCorrectSelection
+                    ? "¡Buen punto de partida! Ya traías esta intuición."
+                    : "Perfecto para enfocar tu lectura (no afecta a FSRS):"
+                  : isCorrectSelection
+                    ? "¡Correcto! ¿Qué tan fácil te resultó recordarlo?"
+                    : "Incorrecto — programada de nuevo para mañana (1 día):"}
               </p>
-              <button
-                type="button"
-                onClick={onOpenTheory}
-                className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Ver teoría</span>
-              </button>
+              {onOpenTheory && !isPretest && (
+                <button
+                  type="button"
+                  onClick={onOpenTheory}
+                  className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Ver teoría</span>
+                </button>
+              )}
             </div>
             <p className="mt-1.5 text-xs leading-relaxed sm:text-sm">
-              {card.explanation}
+              {explanation}
             </p>
           </div>
 
-          <CardStatsDistribution stats={stats} />
+          {!isPretest && <CardStatsDistribution stats={stats} />}
 
-          {isCorrectSelection ? (
+          {isPretest ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onPretestNext(isCorrectSelection)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                <span>
+                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                </span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : isCorrectSelection ? (
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => onCommitGrade(2)}
+                onClick={() => onCommitGrade(2, confidence ?? undefined)}
                 className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
               >
                 <div className="text-xs font-bold text-amber-900">Difícil</div>
@@ -338,7 +489,7 @@ function McqRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(3)}
+                onClick={() => onCommitGrade(3, confidence ?? undefined)}
                 className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
               >
                 <div className="text-xs font-bold">Bien</div>
@@ -348,7 +499,7 @@ function McqRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(4)}
+                onClick={() => onCommitGrade(4, confidence ?? undefined)}
                 className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
               >
                 <div className="text-xs font-bold text-sky-900">Fácil</div>
@@ -374,16 +525,18 @@ function McqRunner({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Multi-Select Runner (shuffles options on every mount)                      */
+/* Multi-Select Runner (shuffles options + Confidence + Pretest)              */
 /* -------------------------------------------------------------------------- */
 
 function MultiSelectRunner({
   card,
   intervals,
   stats,
+  isPretest,
   onAutoMiss,
   onCommitGrade,
   onAdvanceAfterMiss,
+  onPretestNext,
   onOpenTheory,
   onAnswered,
   isLast,
@@ -391,16 +544,19 @@ function MultiSelectRunner({
   card: StudyMultiSelectCard;
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
-  onAutoMiss: () => void;
-  onCommitGrade: (grade: StudyGrade) => void;
+  isPretest: boolean;
+  onAutoMiss: (confidence?: AnswerConfidence) => void;
+  onCommitGrade: (grade: StudyGrade, confidence?: AnswerConfidence) => void;
   onAdvanceAfterMiss: () => void;
-  onOpenTheory: () => void;
+  onPretestNext: (passed: boolean) => void;
+  onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
 }) {
   const [optionOrder] = useState<number[]>(() =>
     shuffleOrder(card.options.length),
   );
+  const [confidence, setConfidence] = useState<AnswerConfidence | null>(null);
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
 
@@ -431,13 +587,17 @@ function MultiSelectRunner({
     const exact =
       selected.size === correctSet.size &&
       Array.from(correctSet).every((i) => selected.has(i));
-    if (!exact) {
-      onAutoMiss();
+    if (!isPretest && !exact) {
+      onAutoMiss(confidence ?? undefined);
     }
   };
 
   return (
     <div className="mt-4 space-y-3">
+      {!submitted && !isPretest && (
+        <ConfidencePicker confidence={confidence} onChange={setConfidence} />
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <span>
           Marca las <strong>{card.correctIndices.length}</strong> opciones
@@ -541,6 +701,10 @@ function MultiSelectRunner({
         </div>
       ) : (
         <div className="space-y-3 pt-1">
+          {!isPretest && !isExactMatch && confidence === "high" && (
+            <HypercorrectionCallout />
+          )}
+
           <div
             className={`rounded-xl border p-4 text-sm leading-relaxed ${
               isExactMatch
@@ -550,31 +714,50 @@ function MultiSelectRunner({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-bold">
-                {isExactMatch
-                  ? "¡Exacto! ¿Qué tan fácil te resultó recordarlo?"
-                  : "Incompleto o con errores — programada para mañana (1 día):"}
+                {isPretest
+                  ? isExactMatch
+                    ? "¡Exacto! Ya dominabas estos puntos clave."
+                    : "Buen aviso para tu lectura (no afecta a FSRS):"
+                  : isExactMatch
+                    ? "¡Exacto! ¿Qué tan fácil te resultó recordarlo?"
+                    : "Incompleto o con errores — programada para mañana (1 día):"}
               </p>
-              <button
-                type="button"
-                onClick={onOpenTheory}
-                className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Ver teoría</span>
-              </button>
+              {onOpenTheory && !isPretest && (
+                <button
+                  type="button"
+                  onClick={onOpenTheory}
+                  className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Ver teoría</span>
+                </button>
+              )}
             </div>
             <p className="mt-1.5 text-xs leading-relaxed sm:text-sm">
               {card.explanation}
             </p>
           </div>
 
-          <CardStatsDistribution stats={stats} />
+          {!isPretest && <CardStatsDistribution stats={stats} />}
 
-          {isExactMatch ? (
+          {isPretest ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onPretestNext(isExactMatch)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                <span>
+                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                </span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : isExactMatch ? (
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                onClick={() => onCommitGrade(2)}
+                onClick={() => onCommitGrade(2, confidence ?? undefined)}
                 className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
               >
                 <div className="text-xs font-bold text-amber-900">Difícil</div>
@@ -582,7 +765,7 @@ function MultiSelectRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(3)}
+                onClick={() => onCommitGrade(3, confidence ?? undefined)}
                 className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
               >
                 <div className="text-xs font-bold">Bien</div>
@@ -592,7 +775,7 @@ function MultiSelectRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(4)}
+                onClick={() => onCommitGrade(4, confidence ?? undefined)}
                 className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
               >
                 <div className="text-xs font-bold text-sky-900">Fácil</div>
@@ -618,23 +801,29 @@ function MultiSelectRunner({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Match Card Runner (shuffles both left and right columns independently)     */
+/* Match Card Runner (shuffles both columns + Pretest support)                */
 /* -------------------------------------------------------------------------- */
 
 function MatchCardRunner({
   card,
   intervals,
   stats,
+  isPretest,
   onCommitGrade,
+  onPretestNext,
   onOpenTheory,
   onAnswered,
+  isLast,
 }: {
   card: StudyMatchCard;
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
+  isPretest: boolean;
   onCommitGrade: (grade: StudyGrade) => void;
-  onOpenTheory: () => void;
+  onPretestNext: (passed: boolean) => void;
+  onOpenTheory?: () => void;
   onAnswered: () => void;
+  isLast: boolean;
 }) {
   const [columnOrders] = useState<{ left: number[]; right: number[] }>(() => {
     const left = shuffleOrder(card.pairs.length);
@@ -804,69 +993,87 @@ function MatchCardRunner({
                   ? "¡Todos emparejados a la primera!"
                   : `¡Completado con ${mistakes} ${mistakes === 1 ? "fallo" : "fallos"}!`}
               </strong>
-              <button
-                type="button"
-                onClick={onOpenTheory}
-                className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
-              >
-                <BookOpen className="h-3.5 w-3.5" />
-                <span>Ver teoría</span>
-              </button>
+              {onOpenTheory && !isPretest && (
+                <button
+                  type="button"
+                  onClick={onOpenTheory}
+                  className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Ver teoría</span>
+                </button>
+              )}
             </div>
             <p className="mt-1">
-              Califica qué tan seguro te sentiste para que FSRS programe el
-              próximo repaso de este bloque.
+              {isPretest
+                ? "Ahora ya reconoces el vocabulario clave antes de entrar a los apartados."
+                : "Califica qué tan seguro te sentiste para que FSRS programe el próximo repaso de este bloque."}
             </p>
           </div>
 
-          <CardStatsDistribution stats={stats} />
+          {!isPretest && <CardStatsDistribution stats={stats} />}
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(
-              [
+          {isPretest ? (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onPretestNext(mistakes <= 1)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                <span>
+                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                </span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(
                 [
-                  1,
-                  "Otra vez",
-                  "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100",
-                ],
-                [
-                  2,
-                  "Difícil",
-                  "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
-                ],
-                [
-                  3,
-                  "Bien",
-                  "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100",
-                ],
-                [
-                  4,
-                  "Fácil",
-                  "border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100",
-                ],
-              ] as const
-            ).map(([grade, label, style]) => {
-              const isRec = grade === recommendedGrade;
-              return (
-                <button
-                  key={grade}
-                  type="button"
-                  onClick={() => onCommitGrade(grade)}
-                  className={`rounded-xl border px-3 py-2.5 text-center transition ${style} ${
-                    isRec ? "ring-2 ring-slate-900/20" : ""
-                  }`}
-                >
-                  <div className="text-xs font-bold">
-                    {label}
-                    {isRec ? " ★" : ""}
-                  </div>
-                  <div className="text-[10px] opacity-80">
-                    {intervals[grade]}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+                  [
+                    1,
+                    "Otra vez",
+                    "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100",
+                  ],
+                  [
+                    2,
+                    "Difícil",
+                    "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
+                  ],
+                  [
+                    3,
+                    "Bien",
+                    "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100",
+                  ],
+                  [
+                    4,
+                    "Fácil",
+                    "border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100",
+                  ],
+                ] as const
+              ).map(([grade, label, style]) => {
+                const isRec = grade === recommendedGrade;
+                return (
+                  <button
+                    key={grade}
+                    type="button"
+                    onClick={() => onCommitGrade(grade)}
+                    className={`rounded-xl border px-3 py-2.5 text-center transition ${style} ${
+                      isRec ? "ring-2 ring-slate-900/20" : ""
+                    }`}
+                  >
+                    <div className="text-xs font-bold">
+                      {label}
+                      {isRec ? " ★" : ""}
+                    </div>
+                    <div className="text-[10px] opacity-80">
+                      {intervals[grade]}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -888,8 +1095,10 @@ export function TopicPracticeModal({
   onReportIssue,
   onClose,
 }: TopicPracticeModalProps) {
+  const isPretest = mode === "pretest";
+  // Keep pretest order clean (2 core MCQs then glossary), shuffle real practice sessions
   const [deck, setDeck] = useState<PracticeQueueItem[]>(() =>
-    shuffleArray(items),
+    isPretest ? [...items] : shuffleArray(items),
   );
   const [runNonce, setRunNonce] = useState(0);
   const [index, setIndex] = useState(0);
@@ -919,8 +1128,15 @@ export function TopicPracticeModal({
     return previewCardIntervals(store, currentCard.id);
   }, [store, currentCard]);
 
+  // Resolve active Concept Variant for MCQ cards based on prior FSRS reps
+  const priorReps = currentCard ? (store.cards[currentCard.id]?.reps ?? 0) : 0;
+  const resolvedMcq = useMemo(() => {
+    if (!currentCard || currentCard.type !== "mcq") return null;
+    return resolveMcqVariant(currentCard, priorReps, isPretest);
+  }, [currentCard, priorReps, isPretest]);
+
   const handleRestart = () => {
-    setDeck(shuffleArray(items));
+    setDeck(isPretest ? [...items] : shuffleArray(items));
     setRunNonce((n) => n + 1);
     setIndex(0);
     setAnsweredCurrent(false);
@@ -937,16 +1153,25 @@ export function TopicPracticeModal({
     }
   };
 
-  const handleAutoMiss = () => {
-    if (!currentCard) return;
-    onGradeCard(currentCard.id, 1);
+  const handleAutoMiss = (confidence?: AnswerConfidence) => {
+    if (!currentCard || isPretest) return;
+    onGradeCard(currentCard.id, 1, confidence);
     setResults((prev) => ({ ...prev, [currentCard.id]: 1 }));
   };
 
-  const handleCommitGrade = (grade: StudyGrade) => {
-    if (!currentCard) return;
-    onGradeCard(currentCard.id, grade);
+  const handleCommitGrade = (
+    grade: StudyGrade,
+    confidence?: AnswerConfidence,
+  ) => {
+    if (!currentCard || isPretest) return;
+    onGradeCard(currentCard.id, grade, confidence);
     setResults((prev) => ({ ...prev, [currentCard.id]: grade }));
+    advance();
+  };
+
+  const handlePretestNext = (passed: boolean) => {
+    if (!currentCard) return;
+    setResults((prev) => ({ ...prev, [currentCard.id]: passed ? 3 : 1 }));
     advance();
   };
 
@@ -970,10 +1195,19 @@ export function TopicPracticeModal({
       <header className="shrink-0 border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-red-600" />
+            {isPretest ? (
+              <Compass className="h-4 w-4 shrink-0 text-indigo-600" />
+            ) : (
+              <Sparkles className="h-4 w-4 shrink-0 text-red-600" />
+            )}
             <span className="truncate text-sm font-bold text-slate-900">
               {title}
             </span>
+            {isPretest && (
+              <span className="hidden rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-800 sm:inline">
+                Sin impacto en FSRS
+              </span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
@@ -996,7 +1230,9 @@ export function TopicPracticeModal({
         {/* Full-width progress bar */}
         <div className="h-1 w-full bg-slate-100">
           <div
-            className="h-full bg-red-600 transition-all duration-300"
+            className={`h-full transition-all duration-300 ${
+              isPretest ? "bg-indigo-600" : "bg-red-600"
+            }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -1011,16 +1247,20 @@ export function TopicPracticeModal({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                    Sesión guardada en FSRS
+                    {isPretest
+                      ? "Diagnóstico previo completado · Sin impacto en FSRS"
+                      : "Sesión guardada en FSRS"}
                   </p>
                   <h3 className="mt-1 text-2xl font-bold text-slate-950">
                     {deck.length === 0
                       ? "No hay tarjetas en esta cola"
-                      : `Superadas: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
+                      : isPretest
+                        ? `Aciertos previos: ${passedCount} / ${deck.length}`
+                        : `Superadas: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
                   </h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {items.length > 0 && (
+                  {items.length > 0 && !isPretest && (
                     <button
                       type="button"
                       onClick={handleRestart}
@@ -1035,21 +1275,33 @@ export function TopicPracticeModal({
                     onClick={onClose}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                   >
-                    <span>Volver al estudio</span>
+                    <span>
+                      {isPretest ? "Empezar a leer el tema" : "Volver al estudio"}
+                    </span>
                   </button>
                 </div>
               </div>
 
               {missedItems.length > 0 ? (
                 <div className="mt-6">
-                  <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-rose-700">
-                    Programadas para mañana ({missedItems.length})
+                  <p
+                    className={`mb-2.5 text-xs font-bold uppercase tracking-wide ${
+                      isPretest ? "text-indigo-700" : "text-rose-700"
+                    }`}
+                  >
+                    {isPretest
+                      ? `Apartados recomendados para prestar especial atención (${missedItems.length})`
+                      : `Programadas para mañana (${missedItems.length})`}
                   </p>
                   <div className="space-y-2">
                     {missedItems.map(({ topic, card }) => (
                       <div
                         key={card.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/50 px-4 py-3 text-xs"
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
+                          isPretest
+                            ? "border-indigo-200 bg-indigo-50/50"
+                            : "border-rose-200 bg-rose-50/50"
+                        }`}
                       >
                         <div className="min-w-0 flex-1">
                           <span className="font-bold text-slate-900">
@@ -1057,21 +1309,24 @@ export function TopicPracticeModal({
                           </span>
                           <p className="mt-0.5 text-slate-600">{card.prompt}</p>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => onJumpToSection(topic, card.sectionId)}
-                          className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
-                        >
-                          Ver teoría →
-                        </button>
+                        {topic && (
+                          <button
+                            type="button"
+                            onClick={() => onJumpToSection(topic, card.sectionId)}
+                            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            {isPretest ? "Ir a este apartado →" : "Ver teoría →"}
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
                 </div>
               ) : deck.length > 0 ? (
                 <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
-                  ¡Excelente! FSRS ha actualizado los próximos intervalos de
-                  repaso y tu porcentaje de dominio.
+                  {isPretest
+                    ? "¡Excelente base previa! Haz un repaso rápido del resumen para afianzar los matices y luego pasa a practicar el banco completo para registrarlo en FSRS."
+                    : "¡Excelente! FSRS ha actualizado los próximos intervalos de repaso y tu porcentaje de dominio."}
                 </p>
               ) : null}
             </div>
@@ -1101,14 +1356,23 @@ export function TopicPracticeModal({
                           : "Selección múltiple"
                         : "Emparejar"}
                   </span>
-                  {mode === "daily" && (
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                      {MODULES.find((m) => m.id === currentItem.topic.courseId)
-                        ?.shortName ?? currentItem.topic.courseId}{" "}
-                      · U{currentItem.topic.unitNumber} T
-                      {currentItem.topic.topicNumber}
+                  {resolvedMcq && resolvedMcq.variantNumber > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900"
+                      title="Escenario distinto sobre el mismo concepto FSRS para comprobar transferencia real"
+                    >
+                      <AlertTriangle className="h-2.5 w-2.5" />
+                      Variante de transferencia · Repaso #{priorReps + 1}
                     </span>
                   )}
+                  {mode === "daily" &&
+                    (currentItem.topic || currentItem.pack) && (
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        {currentItem.topic
+                          ? `${MODULES.find((m) => m.id === currentItem.topic!.courseId)?.shortName ?? currentItem.topic.courseId} · U${currentItem.topic.unitNumber} T${currentItem.topic.topicNumber}`
+                          : `${MODULES.find((m) => m.id === currentItem.pack!.courseId)?.shortName ?? currentItem.pack!.courseId} · U${currentItem.pack!.unitNumber} Pack`}
+                      </span>
+                    )}
                   {currentItem.reason === "weak" && (
                     <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
                       Punto débil
@@ -1123,10 +1387,16 @@ export function TopicPracticeModal({
                   type="button"
                   onClick={() =>
                     onReportIssue({
-                      topicId: currentItem.topic.id,
-                      topicTitle: currentItem.topic.title,
+                      topicId:
+                        currentItem.topic?.id ??
+                        currentItem.pack?.id ??
+                        "unknown",
+                      topicTitle:
+                        currentItem.topic?.title ??
+                        currentItem.pack?.title ??
+                        "Pack",
                       cardId: currentCard.id,
-                      cardPrompt: currentCard.prompt,
+                      cardPrompt: resolvedMcq?.prompt ?? currentCard.prompt,
                     })
                   }
                   className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-amber-50 hover:text-amber-700"
@@ -1139,21 +1409,32 @@ export function TopicPracticeModal({
 
               {/* Prompt */}
               <h2 className="mt-4 text-base font-bold leading-snug text-slate-950 sm:text-xl">
-                {currentCard.prompt}
+                {resolvedMcq ? resolvedMcq.prompt : currentCard.prompt}
               </h2>
 
               {/* Single-Choice MCQ */}
-              {currentCard.type === "mcq" && (
+              {currentCard.type === "mcq" && resolvedMcq && (
                 <McqRunner
-                  key={`${currentCard.id}-${runNonce}`}
-                  card={currentCard}
+                  key={`${currentCard.id}-${resolvedMcq.variantNumber}-${runNonce}`}
+                  options={resolvedMcq.options}
+                  correctIndex={resolvedMcq.correctIndex}
+                  explanation={resolvedMcq.explanation}
+                  optionRationales={resolvedMcq.optionRationales}
                   intervals={intervals}
                   stats={cardStats[currentCard.id]}
+                  isPretest={isPretest}
                   onAutoMiss={handleAutoMiss}
                   onCommitGrade={handleCommitGrade}
                   onAdvanceAfterMiss={advance}
-                  onOpenTheory={() =>
-                    onJumpToSection(currentItem.topic, currentCard.sectionId)
+                  onPretestNext={handlePretestNext}
+                  onOpenTheory={
+                    currentItem.topic
+                      ? () =>
+                          onJumpToSection(
+                            currentItem.topic!,
+                            currentCard.sectionId,
+                          )
+                      : undefined
                   }
                   onAnswered={() => setAnsweredCurrent(true)}
                   isLast={index + 1 >= deck.length}
@@ -1167,11 +1448,19 @@ export function TopicPracticeModal({
                   card={currentCard}
                   intervals={intervals}
                   stats={cardStats[currentCard.id]}
+                  isPretest={isPretest}
                   onAutoMiss={handleAutoMiss}
                   onCommitGrade={handleCommitGrade}
                   onAdvanceAfterMiss={advance}
-                  onOpenTheory={() =>
-                    onJumpToSection(currentItem.topic, currentCard.sectionId)
+                  onPretestNext={handlePretestNext}
+                  onOpenTheory={
+                    currentItem.topic
+                      ? () =>
+                          onJumpToSection(
+                            currentItem.topic!,
+                            currentCard.sectionId,
+                          )
+                      : undefined
                   }
                   onAnswered={() => setAnsweredCurrent(true)}
                   isLast={index + 1 >= deck.length}
@@ -1185,11 +1474,20 @@ export function TopicPracticeModal({
                   card={currentCard}
                   intervals={intervals}
                   stats={cardStats[currentCard.id]}
+                  isPretest={isPretest}
                   onCommitGrade={handleCommitGrade}
-                  onOpenTheory={() =>
-                    onJumpToSection(currentItem.topic, currentCard.sectionId)
+                  onPretestNext={handlePretestNext}
+                  onOpenTheory={
+                    currentItem.topic
+                      ? () =>
+                          onJumpToSection(
+                            currentItem.topic!,
+                            currentCard.sectionId,
+                          )
+                      : undefined
                   }
                   onAnswered={() => setAnsweredCurrent(true)}
+                  isLast={index + 1 >= deck.length}
                 />
               )}
             </div>

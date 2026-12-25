@@ -13,6 +13,7 @@ import {
   Cloud,
   CloudOff,
   Code2,
+  Compass,
   ExternalLink,
   FileText,
   Flag,
@@ -25,9 +26,15 @@ import {
   X,
 } from "lucide-react";
 import { MODULE_COLORS, MODULES } from "@/data/modules";
-import { STUDY_COURSE_OUTLINES, STUDY_TOPICS } from "@/data/study";
+import {
+  getStudyPacksForUnit,
+  STUDY_COURSE_OUTLINES,
+  STUDY_PACKS,
+  STUDY_TOPICS,
+} from "@/data/study";
 import {
   buildDailyQueue,
+  buildPretestDeck,
   createEmptyStore,
   getSectionMetrics,
   getTopicMetrics,
@@ -35,6 +42,8 @@ import {
   loadStudyStore,
   recordTopicViewed,
   saveStudyStore,
+  setPackUnlocked,
+  type AnswerConfidence,
   type MasteryStatus,
   type StudyGrade,
   type StudyProgressStore,
@@ -45,10 +54,15 @@ import {
   type SyncConfig,
 } from "@/lib/sync-client";
 import type { CardStatsMap } from "@/lib/study-stats-store";
-import type { StudyCard, StudyTopic } from "@/types/study";
+import type {
+  StudyCard,
+  StudyQuestionPack,
+  StudyTopic,
+} from "@/types/study";
 import { FsrsInfoModal } from "./FsrsInfoModal";
 import { ReportIssueModal, type ReportTarget } from "./ReportIssueModal";
 import { StudyDashboard } from "./StudyDashboard";
+import { StudyUnitView } from "./StudyUnitView";
 import { SyncModal } from "./SyncModal";
 import {
   TopicPracticeModal,
@@ -61,11 +75,11 @@ interface StudyShellProps {
   initialSyncKey?: string;
 }
 
-type MainView = "dashboard" | "topic";
+type MainView = "dashboard" | "unit" | "topic";
 
 interface ActivePracticeSession {
   key: string;
-  mode: "daily" | "topic";
+  mode: "daily" | "topic" | "pretest";
   title: string;
   items: PracticeQueueItem[];
 }
@@ -113,6 +127,13 @@ export function StudyShell({
   const [selectedTopicId, setSelectedTopicId] = useState<string>(
     initialTopic?.id ?? STUDY_TOPICS[0].id,
   );
+  const [selectedUnitRef, setSelectedUnitRef] = useState<{
+    courseId: string;
+    unitNumber: number;
+  }>({
+    courseId: initialTopic?.courseId ?? "ml",
+    unitNumber: initialTopic?.unitNumber ?? 5,
+  });
   // Single-open accordion for Apartados (only 1 open at once; null = all collapsed)
   const [openSectionId, setOpenSectionId] = useState<string | null>(
     (initialTopic ?? STUDY_TOPICS[0]).sections[0]?.id ?? null,
@@ -286,7 +307,7 @@ export function StudyShell({
     : MODULE_COLORS.indigo;
 
   const dailyQueue = useMemo(
-    () => buildDailyQueue(STUDY_TOPICS, store),
+    () => buildDailyQueue(STUDY_TOPICS, store, new Date(), 20, STUDY_PACKS),
     [store],
   );
 
@@ -301,9 +322,9 @@ export function StudyShell({
   );
 
   const handleGradeCard = useCallback(
-    (cardId: string, grade: StudyGrade) => {
+    (cardId: string, grade: StudyGrade, confidence?: AnswerConfidence) => {
       setStore((prev) => {
-        const next = gradeStudyCard(prev, cardId, grade);
+        const next = gradeStudyCard(prev, cardId, grade, new Date(), confidence);
         saveStudyStore(next);
         scheduleBackgroundSync(next);
         return next;
@@ -365,7 +386,13 @@ export function StudyShell({
   };
 
   const launchDailyPractice = useCallback(() => {
-    const queue = buildDailyQueue(STUDY_TOPICS, store);
+    const queue = buildDailyQueue(
+      STUDY_TOPICS,
+      store,
+      new Date(),
+      20,
+      STUDY_PACKS,
+    );
     if (queue.length === 0) return;
     setMobileMenuOpen(false);
     setPracticeSession({
@@ -375,6 +402,48 @@ export function StudyShell({
       items: queue,
     });
   }, [store]);
+
+  const handleTogglePack = useCallback(
+    (packId: string, unlocked: boolean) => {
+      setStore((prev) => {
+        const next = setPackUnlocked(prev, packId, unlocked);
+        saveStudyStore(next);
+        scheduleBackgroundSync(next);
+        return next;
+      });
+    },
+    [scheduleBackgroundSync],
+  );
+
+  const launchPackPractice = useCallback((pack: StudyQuestionPack) => {
+    if (pack.cards.length === 0) return;
+    setMobileMenuOpen(false);
+    setPracticeSession({
+      key: `pack-${pack.id}-${Date.now()}`,
+      mode: "topic",
+      title: pack.title,
+      items: pack.cards.map((card) => ({ pack, card })),
+    });
+  }, []);
+
+  const handleOpenUnit = useCallback((courseId: string, unitNumber: number) => {
+    setSelectedUnitRef({ courseId, unitNumber });
+    setMainView("unit");
+    setMobileMenuOpen(false);
+    setExpandedCourses((prev) => ({ ...prev, [courseId]: true }));
+  }, []);
+
+  const launchTopicPretest = useCallback((topic: StudyTopic) => {
+    const cards = buildPretestDeck(topic);
+    if (cards.length === 0) return;
+    setMobileMenuOpen(false);
+    setPracticeSession({
+      key: `pretest-${topic.id}-${Date.now()}`,
+      mode: "pretest",
+      title: `Diagnóstico previo · Tema ${topic.topicNumber}`,
+      items: cards.map((card) => ({ topic, card })),
+    });
+  }, []);
 
   const launchTopicPractice = useCallback(
     (topic: StudyTopic, sectionId?: string) => {
@@ -564,29 +633,59 @@ export function StudyShell({
                       const unitTopics = courseTopics.filter(
                         (t) => t.unitNumber === unit.unitNumber,
                       );
-                      const hasContent = unitTopics.length > 0;
+                      const unitPacks = getStudyPacksForUnit(
+                        outline.courseId,
+                        unit.unitNumber,
+                      );
+                      const companionCount = (unit.resources ?? []).filter(
+                        (r) => r.kind !== "pdf",
+                      ).length;
+                      const hasContent =
+                        unitTopics.length > 0 ||
+                        companionCount > 0 ||
+                        unitPacks.length > 0;
+                      const isActiveUnit =
+                        mainView === "unit" &&
+                        selectedUnitRef.courseId === outline.courseId &&
+                        selectedUnitRef.unitNumber === unit.unitNumber;
 
                       return (
                         <div
                           key={unit.unitNumber}
-                          className={`rounded-lg border p-2.5 ${
-                            hasContent
-                              ? "border-slate-200 bg-white"
-                              : "border-dashed border-slate-200 bg-white/60"
+                          className={`rounded-lg border p-2.5 transition ${
+                            isActiveUnit
+                              ? "border-red-300 bg-red-50/40"
+                              : hasContent
+                                ? "border-slate-200 bg-white"
+                                : "border-dashed border-slate-200 bg-white/60"
                           }`}
                         >
-                          <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenUnit(outline.courseId, unit.unitNumber)
+                            }
+                            className="flex w-full items-start justify-between gap-2 text-left transition hover:text-red-700"
+                          >
                             <p className="text-[11px] font-bold text-slate-800">
                               U{unit.unitNumber} · {unit.title}
                             </p>
-                            {!hasContent && (
+                            {companionCount > 0 && unitTopics.length === 0 ? (
+                              <span className="shrink-0 rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
+                                Guía comp.
+                              </span>
+                            ) : unitPacks.length > 0 ? (
+                              <span className="shrink-0 rounded-sm bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-900">
+                                +{unitPacks.length} pack
+                              </span>
+                            ) : !hasContent ? (
                               <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
                                 Pendiente
                               </span>
-                            )}
-                          </div>
+                            ) : null}
+                          </button>
 
-                          {hasContent ? (
+                          {unitTopics.length > 0 ? (
                             <div className="mt-2 space-y-1">
                               {unitTopics.map((topic) => {
                                 const isActive =
@@ -633,6 +732,11 @@ export function StudyShell({
                                 );
                               })}
                             </div>
+                          ) : companionCount > 0 ? (
+                            <p className="mt-1 text-[10px] text-amber-800/90">
+                              Guía de compañero + {unit.plannedTopics ?? 0} PDFs
+                              · Toca para abrir
+                            </p>
                           ) : (
                             <p className="mt-0.5 text-[10px] text-slate-400">
                               {unit.plannedTopics
@@ -840,6 +944,38 @@ export function StudyShell({
               onSelectCourse={handleSelectCourseFromDashboard}
               onImportStore={handleImportStore}
             />
+          ) : mainView === "unit" ? (
+            (() => {
+              const outline = STUDY_COURSE_OUTLINES.find(
+                (o) => o.courseId === selectedUnitRef.courseId,
+              );
+              const unitObj = outline?.units.find(
+                (u) => u.unitNumber === selectedUnitRef.unitNumber,
+              );
+              if (!unitObj) return null;
+              const unitTopics = STUDY_TOPICS.filter(
+                (t) =>
+                  t.courseId === selectedUnitRef.courseId &&
+                  t.unitNumber === selectedUnitRef.unitNumber,
+              );
+              const unitPacks = getStudyPacksForUnit(
+                selectedUnitRef.courseId,
+                selectedUnitRef.unitNumber,
+              );
+              return (
+                <StudyUnitView
+                  courseId={selectedUnitRef.courseId}
+                  unit={unitObj}
+                  topics={unitTopics}
+                  packs={unitPacks}
+                  store={store}
+                  onOpenTopic={handleOpenTopic}
+                  onTogglePack={handleTogglePack}
+                  onPracticePack={launchPackPractice}
+                  onOpenFsrsInfo={() => setShowFsrsInfo(true)}
+                />
+              );
+            })()
           ) : (
             <article className="space-y-4 sm:space-y-5">
               {/* Topic Hero Card */}
@@ -854,9 +990,19 @@ export function StudyShell({
                     {activeModule?.shortName ?? activeTopic.courseId}
                   </span>
                   <span className="text-slate-400">›</span>
-                  <span className="font-medium text-slate-600">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenUnit(
+                        activeTopic.courseId,
+                        activeTopic.unitNumber,
+                      )
+                    }
+                    className="font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 transition hover:text-red-700"
+                    title="Ver hub de la unidad (recursos y packs opcionales)"
+                  >
                     {activeTopic.unitTitle}
-                  </span>
+                  </button>
                   <span className="hidden text-slate-400 sm:inline">›</span>
                   <span className="hidden font-mono text-[11px] text-slate-500 sm:inline">
                     {activeTopic.sourcePdf}
@@ -911,16 +1057,29 @@ export function StudyShell({
 
                 {/* Action Bar */}
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => launchTopicPractice(activeTopic)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 sm:px-4"
-                  >
-                    <Brain className="h-4 w-4 text-indigo-300" />
-                    <span>
-                      Practicar tema ({activeTopic.cards.length} tarj.)
-                    </span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => launchTopicPractice(activeTopic)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 sm:px-4"
+                    >
+                      <Brain className="h-4 w-4 text-indigo-300" />
+                      <span>
+                        Practicar tema ({activeTopic.cards.length} tarj.)
+                      </span>
+                    </button>
+                    {activeTopicMetrics.seenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => launchTopicPretest(activeTopic)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                        title="Repaso diagnóstico rápido de 3 preguntas (2 conceptos clave + glosario) sin modificar FSRS"
+                      >
+                        <Compass className="h-3.5 w-3.5" />
+                        <span>Diagnóstico (3)</span>
+                      </button>
+                    )}
+                  </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-xs">
                     <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-medium text-slate-700">
@@ -958,6 +1117,34 @@ export function StudyShell({
                 <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700 sm:p-3.5 sm:text-sm">
                   {activeTopic.overview}
                 </div>
+
+                {/* Pre-Study Diagnostic Callout (prominent before first practice) */}
+                {activeTopicMetrics.seenCount === 0 && (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <Compass className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                      <div className="min-w-0 text-xs leading-relaxed text-indigo-950">
+                        <p className="font-bold">
+                          ¿Primera vez en este tema? Prueba un diagnóstico rápido
+                          antes de leer
+                        </p>
+                        <p className="mt-0.5 text-indigo-900/85">
+                          3 preguntas clave (2 conceptos principales + 1 bloque
+                          de glosario) <strong>sin afectar a tu FSRS</strong>:
+                          activa tu atención y te indica qué apartados priorizar.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => launchTopicPretest(activeTopic)}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                    >
+                      <Compass className="h-3.5 w-3.5" />
+                      <span>Hacer diagnóstico (3)</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Vertical Table of Contents (opens selected Apartado in accordion) */}
                 <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5">
@@ -1483,7 +1670,13 @@ export function StudyShell({
       {/* FSRS Explainer Dialog */}
       {showFsrsInfo && (
         <FsrsInfoModal
-          courseId={mainView === "topic" ? activeTopic.courseId : undefined}
+          courseId={
+            mainView === "topic"
+              ? activeTopic.courseId
+              : mainView === "unit"
+                ? selectedUnitRef.courseId
+                : undefined
+          }
           onClose={() => setShowFsrsInfo(false)}
         />
       )}
