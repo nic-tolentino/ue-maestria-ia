@@ -9,6 +9,8 @@ import {
 import { MODULES } from "@/data/modules";
 import type {
   StudyCard,
+  StudyMatchCard,
+  StudyMatchPair,
   StudyQuestionPack,
   StudyTopic,
 } from "@/types/study";
@@ -1013,12 +1015,548 @@ export function getWeakSpots(
   return list;
 }
 
+function normalizeDiagnosticTerm(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 /**
- * Builds a focused Pre-Study Diagnostic from the topic's own core deck:
- * - Up to 2 core concept MCQs from distinct sections (preferring `isPretestCore`)
- * - 1 glossary matching block (to prime key vocabulary before reading)
+ * Splits a list of matching pairs into balanced rounds of 3–5 pairs
+ * so large Apartados (6–12+ concepts) stay readable without leaving tiny 1–2 pair tails.
+ */
+function chunkDiagnosticPairs(
+  pairs: StudyMatchPair[],
+  maxPerRound = 5,
+): StudyMatchPair[][] {
+  if (pairs.length === 0) return [];
+  if (pairs.length <= maxPerRound) return [pairs];
+  const numRounds = Math.ceil(pairs.length / maxPerRound);
+  const base = Math.floor(pairs.length / numRounds);
+  const rem = pairs.length % numRounds;
+  const rounds: StudyMatchPair[][] = [];
+  let cursor = 0;
+  for (let r = 0; r < numRounds; r++) {
+    const size = base + (r < rem ? 1 : 0);
+    rounds.push(pairs.slice(cursor, cursor + size));
+    cursor += size;
+  }
+  return rounds;
+}
+
+/**
+ * Collects all unique concept/definition pairs for a Tema across every Apartado
+ * plus any Glossary entries not already covered by an Apartado pair.
+ */
+export function collectTopicDiagnosticPairs(
+  topic: StudyTopic,
+): StudyMatchPair[] {
+  const collected: StudyMatchPair[] = [];
+  const seenNormalized: string[] = [];
+
+  for (const sec of topic.sections) {
+    if (!sec.diagnosticPairs || sec.diagnosticPairs.length === 0) continue;
+    for (const pair of sec.diagnosticPairs) {
+      collected.push({
+        ...pair,
+        sectionId: sec.id,
+        sectionLabel: `Apartado ${sec.number}`,
+      });
+      seenNormalized.push(normalizeDiagnosticTerm(pair.term));
+    }
+  }
+
+  for (const g of topic.glossary) {
+    if (!g.note) continue;
+    const normEs = normalizeDiagnosticTerm(g.es);
+    const normEnLead = normalizeDiagnosticTerm(g.en.split(/[/(·]/)[0] ?? g.en);
+    const alreadyCovered = seenNormalized.some((existing) => {
+      if (normEs.length >= 4 && existing.includes(normEs)) return true;
+      if (normEnLead.length >= 4 && existing.includes(normEnLead)) return true;
+      if (
+        normEnLead.length >= 2 &&
+        normEnLead.length < 4 &&
+        existing.split(" ").includes(normEnLead)
+      ) {
+        return true;
+      }
+      return false;
+    });
+    if (!alreadyCovered) {
+      collected.push({
+        term: `${g.es} (${g.en})`,
+        description: g.note,
+        sectionId: "glosario",
+        sectionLabel: "Glosario",
+      });
+      seenNormalized.push(`${normEs} ${normEnLead}`.trim());
+    }
+  }
+
+  return collected;
+}
+
+export interface ConceptQuizQuestion {
+  id: string;
+  term: string;
+  description: string;
+  topicId?: string;
+  sectionId: string;
+  sectionLabel: string;
+  sectionOrder: number;
+  options: string[];
+}
+
+export interface ConceptQuizAnswerRecord {
+  questionId: string;
+  term: string;
+  description: string;
+  topicId?: string;
+  sectionId: string;
+  sectionLabel: string;
+  sectionOrder: number;
+  selectedTerm: string | null; // null = "No lo sé"
+  isCorrect: boolean;
+}
+
+export interface CachedConceptRun {
+  mode: "diagnostic" | "rapid-revision";
+  scopeId: string; // "topic" | sectionId
+  title: string;
+  completedAt: string;
+  total: number;
+  correct: number;
+  records: ConceptQuizAnswerRecord[];
+}
+
+const CONCEPT_CACHE_KEY = "ue-study-concept-runs-v1";
+
+export function loadCachedConceptRun(
+  topicId: string,
+  mode: "diagnostic" | "rapid-revision",
+  scopeId = "topic",
+): CachedConceptRun | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CONCEPT_CACHE_KEY);
+    if (!raw) return null;
+    const all = JSON.parse(raw) as Record<string, CachedConceptRun>;
+    return all[`${topicId}:${mode}:${scopeId}`] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCachedConceptRun(
+  topicId: string,
+  run: CachedConceptRun,
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(CONCEPT_CACHE_KEY);
+    const all: Record<string, CachedConceptRun> = raw ? JSON.parse(raw) : {};
+    all[`${topicId}:${run.mode}:${run.scopeId}`] = run;
+    window.localStorage.setItem(CONCEPT_CACHE_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
+function getSectionOrder(topic: StudyTopic, sectionId: string): number {
+  const idx = topic.sections.findIndex((s) => s.id === sectionId);
+  return idx >= 0 ? idx : topic.sections.length + 1;
+}
+
+/**
+ * Per-Apartado Pre-Study Diagnostic (Description -> Full Term Bank, no crossing off).
+ * Works cleanly for ANY concept count (1 to 10+):
+ * - 1–2 concepts: pads candidate bank with plausible sibling terms from the same Tema
+ * - 3–8 concepts: every question shares the full Apartado term bank (never crossed off)
+ * - 9+ concepts: 8 candidate pills per question (correct term + 7 distractors from the Apartado)
+ */
+export function buildSectionConceptDiagnostic(
+  topic: StudyTopic,
+  sectionId: string,
+): ConceptQuizQuestion[] {
+  const section = topic.sections.find((s) => s.id === sectionId);
+  const rawPairs = section?.diagnosticPairs ?? [];
+  if (!section || rawPairs.length === 0) return [];
+
+  const sectionOrder = getSectionOrder(topic, sectionId);
+  const allTopicPairs = collectTopicDiagnosticPairs(topic);
+  const sectionTerms = rawPairs.map((p) => p.term);
+
+  // Build shared option bank for small/medium sections (<= 8 concepts)
+  let sharedBank: string[] | null = null;
+  if (sectionTerms.length <= 8) {
+    const bank = [...sectionTerms];
+    if (bank.length < 4) {
+      const siblingTerms = shuffleArray(
+        allTopicPairs
+          .filter((p) => p.sectionId !== sectionId && !bank.includes(p.term))
+          .map((p) => p.term),
+      );
+      for (const t of siblingTerms) {
+        if (bank.length >= 5) break;
+        bank.push(t);
+      }
+    }
+    sharedBank = shuffleArray(bank);
+  }
+
+  return shuffleArray(rawPairs).map((p, idx) => {
+    const options =
+      sharedBank ??
+      shuffleArray([
+        p.term,
+        ...shuffleArray(sectionTerms.filter((t) => t !== p.term)).slice(0, 7),
+      ]);
+    return {
+      id: `__cdiag-${topic.id}-${section.id}-${idx}`,
+      term: p.term,
+      description: p.description,
+      sectionId: section.id,
+      sectionLabel: `Apartado ${section.number}`,
+      sectionOrder,
+      options,
+    };
+  });
+}
+
+/**
+ * Per-Tema Pre-Study Triage Diagnostic (Description -> Term Bank, no crossing off).
+ * Samples 1 core concept per Apartado so every Apartado is covered with zero MCQ spoilage.
+ */
+export function buildTemaConceptDiagnostic(
+  topic: StudyTopic,
+): ConceptQuizQuestion[] {
+  const sectionsWithPairs = topic.sections.filter(
+    (s) => s.diagnosticPairs && s.diagnosticPairs.length > 0,
+  );
+  if (sectionsWithPairs.length === 0) return [];
+
+  const sampled = sectionsWithPairs.map((sec) => {
+    const pool = sec.diagnosticPairs!;
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      pair: picked,
+      sectionId: sec.id,
+      sectionLabel: `Apartado ${sec.number}`,
+      sectionOrder: getSectionOrder(topic, sec.id),
+    };
+  });
+
+  const allSampledTerms = sampled.map((s) => s.pair.term);
+  const sharedBank =
+    allSampledTerms.length <= 8 ? shuffleArray(allSampledTerms) : null;
+
+  return shuffleArray(sampled).map((item, idx) => {
+    const options =
+      sharedBank ??
+      shuffleArray([
+        item.pair.term,
+        ...shuffleArray(
+          allSampledTerms.filter((t) => t !== item.pair.term),
+        ).slice(0, 7),
+      ]);
+    return {
+      id: `__ctriage-${topic.id}-${item.sectionId}-${idx}`,
+      term: item.pair.term,
+      description: item.pair.description,
+      sectionId: item.sectionId,
+      sectionLabel: item.sectionLabel,
+      sectionOrder: item.sectionOrder,
+      options,
+    };
+  });
+}
+
+/**
+ * Pre-Exam Rapid Conceptual Revision ("Repaso exprés"):
+ * Pools ALL Apartado concepts + deduplicated Glossary terms.
+ * Each description offers 6 candidate terms (prioritizing same-Apartado distractors for real discrimination).
+ */
+export function buildRapidRevisionQuiz(
+  topic: StudyTopic,
+  onlyTerms?: string[],
+): ConceptQuizQuestion[] {
+  const allPairs = collectTopicDiagnosticPairs(topic);
+  if (allPairs.length === 0) return [];
+
+  const targetPairs = onlyTerms
+    ? allPairs.filter((p) => onlyTerms.includes(p.term))
+    : allPairs;
+
+  return shuffleArray(targetPairs).map((p, idx) => {
+    const secId = p.sectionId ?? "glosario";
+    const sameSecDistractors = shuffleArray(
+      allPairs
+        .filter((other) => other.term !== p.term && other.sectionId === secId)
+        .map((other) => other.term),
+    ).slice(0, 3);
+    const otherDistractors = shuffleArray(
+      allPairs
+        .filter(
+          (other) =>
+            other.term !== p.term &&
+            !sameSecDistractors.includes(other.term),
+        )
+        .map((other) => other.term),
+    );
+
+    const distractors = [...sameSecDistractors];
+    for (const d of otherDistractors) {
+      if (distractors.length >= 5) break;
+      distractors.push(d);
+    }
+
+    return {
+      id: `__crapid-${topic.id}-${secId}-${idx}`,
+      term: p.term,
+      description: p.description,
+      topicId: topic.id,
+      sectionId: secId,
+      sectionLabel: p.sectionLabel ?? "Glosario",
+      sectionOrder: getSectionOrder(topic, secId),
+      options: shuffleArray([p.term, ...distractors]),
+    };
+  });
+}
+
+export function getUnitRapidRevisionCount(
+  topics: StudyTopic[],
+  perTopicTarget = 10,
+): number {
+  let total = 0;
+  for (const t of topics) {
+    const count = collectTopicDiagnosticPairs(t).length;
+    total += Math.min(perTopicTarget, count);
+  }
+  return total;
+}
+
+/**
+ * Unit-level Pre-Exam Rapid Conceptual Revision ("Repaso exprés de unidad"):
+ * Samples ~10 core concepts from each Tema in the Unit via stratified round-robin across
+ * every Apartado (so every Apartado of every Tema is represented), with 6 candidate options
+ * per question mixing same-Tema and cross-Tema distractors.
+ */
+export function buildUnitRapidRevisionQuiz(
+  topics: StudyTopic[],
+  perTopicTarget = 10,
+  onlyTerms?: string[],
+): ConceptQuizQuestion[] {
+  const sortedTopics = [...topics].sort(
+    (a, b) => a.topicNumber - b.topicNumber,
+  );
+
+  interface TaggedUnitPair {
+    topic: StudyTopic;
+    term: string;
+    description: string;
+    sectionId: string;
+    sectionLabel: string;
+    sectionOrder: number;
+  }
+
+  // Full pool across all Temas in the unit (for distractors and retry-missed lookup)
+  const fullUnitPool: TaggedUnitPair[] = [];
+  for (const topic of sortedTopics) {
+    const pairs = collectTopicDiagnosticPairs(topic);
+    for (const p of pairs) {
+      const secId = p.sectionId ?? "glosario";
+      const secLabel = p.sectionLabel ?? "Glosario";
+      fullUnitPool.push({
+        topic,
+        term: p.term,
+        description: p.description,
+        sectionId: secId,
+        sectionLabel: `Tema ${topic.topicNumber} · ${secLabel}`,
+        sectionOrder: topic.topicNumber * 100 + getSectionOrder(topic, secId),
+      });
+    }
+  }
+
+  if (fullUnitPool.length === 0) return [];
+
+  let chosen: TaggedUnitPair[] = [];
+
+  if (onlyTerms && onlyTerms.length > 0) {
+    const termSet = new Set(onlyTerms);
+    chosen = fullUnitPool.filter((p) => termSet.has(p.term));
+  } else {
+    // Stratified round-robin per Tema: guarantees every Apartado gets picked before any Apartado gets a 2nd
+    for (const topic of sortedTopics) {
+      const sectionBuckets = topic.sections
+        .filter((s) => s.diagnosticPairs && s.diagnosticPairs.length > 0)
+        .map((s) => ({
+          section: s,
+          queue: shuffleArray(s.diagnosticPairs!),
+        }));
+
+      const pickedForTopic: TaggedUnitPair[] = [];
+      let round = 0;
+      while (pickedForTopic.length < perTopicTarget) {
+        let addedAny = false;
+        for (const bucket of sectionBuckets) {
+          if (pickedForTopic.length >= perTopicTarget) break;
+          const pair = bucket.queue[round];
+          if (pair) {
+            pickedForTopic.push({
+              topic,
+              term: pair.term,
+              description: pair.description,
+              sectionId: bucket.section.id,
+              sectionLabel: `Tema ${topic.topicNumber} · Apartado ${bucket.section.number}`,
+              sectionOrder:
+                topic.topicNumber * 100 +
+                getSectionOrder(topic, bucket.section.id),
+            });
+            addedAny = true;
+          }
+        }
+        if (!addedAny) break;
+        round += 1;
+      }
+
+      // Top up from remaining topic glossary pairs if needed
+      if (pickedForTopic.length < perTopicTarget) {
+        const usedTerms = new Set(pickedForTopic.map((p) => p.term));
+        const extras = fullUnitPool.filter(
+          (p) => p.topic.id === topic.id && !usedTerms.has(p.term),
+        );
+        for (const extra of shuffleArray(extras)) {
+          if (pickedForTopic.length >= perTopicTarget) break;
+          pickedForTopic.push(extra);
+        }
+      }
+
+      chosen.push(...pickedForTopic);
+    }
+  }
+
+  return shuffleArray(chosen).map((item, idx) => {
+    // Mix up to 3 distractors from the same Tema + remaining from other Temas in the Unit
+    const sameTopicDistractors = shuffleArray(
+      fullUnitPool
+        .filter(
+          (other) =>
+            other.term !== item.term && other.topic.id === item.topic.id,
+        )
+        .map((other) => other.term),
+    ).slice(0, 3);
+
+    const otherTopicDistractors = shuffleArray(
+      fullUnitPool
+        .filter(
+          (other) =>
+            other.term !== item.term &&
+            !sameTopicDistractors.includes(other.term),
+        )
+        .map((other) => other.term),
+    );
+
+    const distractors = [...sameTopicDistractors];
+    for (const d of otherTopicDistractors) {
+      if (distractors.length >= 5) break;
+      distractors.push(d);
+    }
+
+    return {
+      id: `__curapid-${item.topic.id}-${item.sectionId}-${idx}`,
+      term: item.term,
+      description: item.description,
+      topicId: item.topic.id,
+      sectionId: item.sectionId,
+      sectionLabel: item.sectionLabel,
+      sectionOrder: item.sectionOrder,
+      options: shuffleArray([item.term, ...distractors]),
+    };
+  });
+}
+
+/**
+ * Per-Apartado pre-study diagnostic (matching-only, zero FSRS impact, zero MCQ exposure).
+ * Driven purely by how many core concepts exist in that Apartado (auto-chunked into 3–5 pair rounds).
+ * Returns [] if an Apartado has fewer than 3 concepts (those still feed Tema triage & rapid revision).
+ */
+export function buildSectionDiagnosticDeck(
+  topic: StudyTopic,
+  sectionId: string,
+): StudyMatchCard[] {
+  const section = topic.sections.find((s) => s.id === sectionId);
+  const rawPairs = section?.diagnosticPairs ?? [];
+  if (!section || rawPairs.length < 3) return [];
+
+  const taggedPairs: StudyMatchPair[] = rawPairs.map((p) => ({
+    ...p,
+    sectionId: section.id,
+    sectionLabel: `Apartado ${section.number}`,
+  }));
+  const chunks = chunkDiagnosticPairs(taggedPairs, 5);
+  return chunks.map((pairs, idx) => ({
+    id: `__diag-${topic.id}-${section.id}-r${idx + 1}`,
+    type: "match",
+    sectionId: section.id,
+    topic: `Apartado ${section.number} · ${section.title}`,
+    difficulty: 1,
+    prompt:
+      chunks.length > 1
+        ? `Diagnóstico del Apartado ${section.number} (bloque ${idx + 1} de ${chunks.length}): empareja cada concepto clave con su idea principal antes de estudiar.`
+        : `Diagnóstico del Apartado ${section.number}: empareja cada concepto clave con su idea principal antes de estudiar.`,
+    pairs,
+  }));
+}
+
+/**
+ * Builds a Tema-level Pre-Study Triage Diagnostic:
+ * - When `diagnosticPairs` are defined across sections, samples 1 core concept per Apartado
+ *   (chunked into balanced 3–5 pair matching rounds) so every Apartado is covered with zero MCQ spoilage.
+ * - Falls back to the legacy 2-MCQ + glossary match deck if a topic has no `diagnosticPairs`.
  */
 export function buildPretestDeck(topic: StudyTopic): StudyCard[] {
+  const sectionsWithPairs = topic.sections.filter(
+    (s) => s.diagnosticPairs && s.diagnosticPairs.length > 0,
+  );
+
+  if (sectionsWithPairs.length >= 3) {
+    const sampled: StudyMatchPair[] = sectionsWithPairs.map((sec) => {
+      const pool = sec.diagnosticPairs!;
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      return {
+        ...picked,
+        sectionId: sec.id,
+        sectionLabel: `Apartado ${sec.number}`,
+      };
+    });
+    const chunks = chunkDiagnosticPairs(sampled, 4);
+    return chunks.map((pairs, idx) => ({
+      id: `__triage-${topic.id}-r${idx + 1}`,
+      type: "match",
+      sectionId: pairs[0]?.sectionId ?? topic.sections[0]?.id ?? "glosario",
+      topic: `Diagnóstico del Tema ${topic.topicNumber} (bloque ${idx + 1}/${chunks.length})`,
+      difficulty: 1,
+      prompt:
+        chunks.length > 1
+          ? `Diagnóstico general · bloque ${idx + 1} de ${chunks.length}: empareja cada concepto (1 por apartado) para detectar qué apartados priorizar.`
+          : `Diagnóstico general del Tema ${topic.topicNumber}: empareja cada concepto clave para detectar qué apartados priorizar.`,
+      pairs,
+    }));
+  }
+
+  // Fallback for topics without section diagnosticPairs
   const mcqs = topic.cards.filter(
     (c): c is Extract<StudyCard, { type: "mcq" }> =>
       c.type === "mcq" && c.sectionId !== "glosario",
@@ -1055,6 +1593,25 @@ export function buildPretestDeck(topic: StudyTopic): StudyCard[] {
     if (extra) deck.push(extra);
   }
   return deck;
+}
+
+/**
+ * Builds a Pre-Exam Rapid Conceptual Revision deck ("Repaso exprés") pooling
+ * ALL Apartado `diagnosticPairs` + non-duplicate Glossary entries into crisp 5-pair matching rounds.
+ */
+export function buildRapidRevisionDeck(topic: StudyTopic): StudyMatchCard[] {
+  const allPairs = shuffleArray(collectTopicDiagnosticPairs(topic));
+  if (allPairs.length < 3) return [];
+  const chunks = chunkDiagnosticPairs(allPairs, 5);
+  return chunks.map((pairs, idx) => ({
+    id: `__rapid-${topic.id}-r${idx + 1}`,
+    type: "match",
+    sectionId: "glosario",
+    topic: `Repaso exprés · Tema ${topic.topicNumber} (bloque ${idx + 1}/${chunks.length})`,
+    difficulty: 1,
+    prompt: `Repaso rápido de examen · bloque ${idx + 1} de ${chunks.length}: empareja todos los conceptos clave y definiciones del tema.`,
+    pairs,
+  }));
 }
 
 export function buildWeakSpotAiPrompt(spots: WeakSpotGroup[]): string {

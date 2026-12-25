@@ -80,6 +80,48 @@ export const ML_U5_T1: StudyTopic = {
             "Si miras repetidamente el resultado en Test para ajustar hiperparámetros o umbrales, el Test deja de ser independiente y produce una estimación artificialmente optimista.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Rendimiento",
+          description:
+            "Dimensión que evalúa si el modelo predice correctamente los casos del problema.",
+        },
+        {
+          term: "Generalización",
+          description:
+            "Dimensión que mide si el modelo mantiene su desempeño ante datos nuevos no vistos.",
+        },
+        {
+          term: "Estabilidad",
+          description:
+            "Dimensión que verifica si los resultados se mantienen consistentes entre distintas muestras o particiones.",
+        },
+        {
+          term: "Adecuación",
+          description:
+            "Dimensión que comprueba si el modelo optimiza el tipo de error realmente relevante para el negocio.",
+        },
+        {
+          term: "Eficiencia",
+          description:
+            "Dimensión que valora si el coste de entrenamiento, latencia e interpretabilidad son asumibles.",
+        },
+        {
+          term: "Conjunto de entrenamiento (Train)",
+          description:
+            "Partición usada exclusivamente para ajustar los parámetros internos del modelo (pesos, cortes).",
+        },
+        {
+          term: "Conjunto de validación (Validation)",
+          description:
+            "Partición usada para comparar algoritmos, elegir hiperparámetros y fijar el umbral de decisión.",
+        },
+        {
+          term: "Conjunto de prueba (Test)",
+          description:
+            "Partición aislada hasta el final que se evalúa una sola vez para estimar de forma imparcial el rendimiento futuro.",
+        },
+      ],
     },
     {
       id: "generalizacion-curvas",
@@ -141,6 +183,28 @@ export const ML_U5_T1: StudyTopic = {
             "También influyen el número de variables, la regularización, la profundidad del árbol, el número de iteraciones y la cantidad de datos.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Subajuste (Underfitting)",
+          description:
+            "Modelo demasiado simple: error alto tanto en entrenamiento como en validación (brecha pequeña pero ambos malos).",
+        },
+        {
+          term: "Sobreajuste (Overfitting)",
+          description:
+            "Modelo que memoriza ruido de entrenamiento: error muy bajo en Train pero notablemente peor en Validation.",
+        },
+        {
+          term: "Brecha de generalización (Generalization gap)",
+          description:
+            "Diferencia entre el rendimiento en entrenamiento y fuera de muestra (puede delatar overfitting, leakage o cambio de distribución).",
+        },
+        {
+          term: "Curvas de aprendizaje (Learning curves)",
+          description:
+            "Gráfico diagnóstico de Train vs. Validation según el tamaño de muestra para decidir si añadir datos o subir capacidad.",
+        },
+      ],
     },
     {
       id: "validacion-cruzada",
@@ -193,6 +257,38 @@ export const ML_U5_T1: StudyTopic = {
           title: "La validación cruzada no arregla un mal diseño",
           point:
             "Si ignoras grupos relacionados (GroupKFold), orden temporal o data leakage, K-Fold simplemente repetirá el mismo error K veces.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "K-Fold Cross-Validation",
+          description:
+            "Divide el dataset en bloques rotativos para entrenar varios modelos y reportar la media y la dispersión del rendimiento.",
+        },
+        {
+          term: "Stratified K-Fold",
+          description:
+            "Conserva la proporción original de clases en cada bloque (estabiliza la evaluación desbalanceada sin eliminar el desbalance).",
+        },
+        {
+          term: "Leave-One-Out (LOO)",
+          description:
+            "Caso extremo de partición rotativa que deja una sola observación en validación en cada iteración, con alto coste y posible variabilidad.",
+        },
+        {
+          term: "Ventana expansiva (Expanding window)",
+          description:
+            "Backtesting temporal donde el conjunto de entrenamiento crece cronológicamente y valida siempre en el periodo posterior.",
+        },
+        {
+          term: "Ventana deslizante (Sliding window)",
+          description:
+            "Backtesting temporal que mantiene un horizonte de entrenamiento de tamaño fijo avanzando en el tiempo.",
+        },
+        {
+          term: "Intervalo de separación (Gap temporal)",
+          description:
+            "Hueco entre Train y Validation en series temporales para evitar fugas por retardos o dependencias próximas.",
         },
       ],
     },
@@ -254,6 +350,43 @@ export const ML_U5_T1: StudyTopic = {
       ],
       codeBridge:
         "from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, balanced_accuracy_score, log_loss",
+      diagnosticPairs: [
+        {
+          term: "Exactitud (Accuracy)",
+          description:
+            "(VP + VN) / Total · Proporción global de aciertos; fiable solo con clases equilibradas y costes similares.",
+        },
+        {
+          term: "Precisión (Precision)",
+          description:
+            "VP / (VP + FP) · De los casos predichos como positivos, qué fracción lo era realmente (priorizar si las falsas alarmas salen caras).",
+        },
+        {
+          term: "Sensibilidad (Recall / TPR · True Positive Rate)",
+          description:
+            "VP / (VP + FN) · De todos los positivos reales, qué fracción detectó el modelo (priorizar si omitir un positivo es crítico).",
+        },
+        {
+          term: "Especificidad (Specificity / TNR · True Negative Rate)",
+          description:
+            "VN / (VN + FP) · Fracción de negativos reales correctamente descartados (complemento de la tasa de falsos positivos).",
+        },
+        {
+          term: "F1 Score",
+          description:
+            "Media armónica entre Precision y Recall; penaliza con fuerza si una de las dos métricas cae (no utiliza VN).",
+        },
+        {
+          term: "Balanced Accuracy",
+          description:
+            "Promedio del acierto de positivos reales y negativos reales para compensar tamaños de clase desiguales.",
+        },
+        {
+          term: "Log Loss (Pérdida logarítmica)",
+          description:
+            "Evalúa probabilidades continuas (discriminación y calibración) penalizando con dureza equivocarse con alta seguridad.",
+        },
+      ],
     },
     {
       id: "curvas-roc-pr",
@@ -315,6 +448,28 @@ export const ML_U5_T1: StudyTopic = {
             "ROC-AUC puede parecer engañosamente optimista en desbalance extremo",
           point:
             "Si tienes 9.900 negativos y 100 positivos, incluso detectando los 100 positivos (VP=100) con 100 falsos positivos el FPR apenas sube (100/9900 ≈ 0,01), pero tu Precision cae al 50 % (y sería 33,3 % con solo 50 VP). Un único punto operativo tampoco garantiza por sí solo un ROC-AUC alto: en desbalance extremo mira siempre PR-AUC.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Umbral de decisión (Decision threshold)",
+          description:
+            "Punto de corte de probabilidad que convierte un score continuo en predicción de clase positiva o negativa.",
+        },
+        {
+          term: "Tasa de falsos positivos (FPR · False Positive Rate)",
+          description:
+            "FP / (FP + VN) · Fracción de negativos reales marcados por error como positivos (eje horizontal de la curva ROC).",
+        },
+        {
+          term: "ROC-AUC (Receiver Operating Characteristic · Area Under the Curve)",
+          description:
+            "Mide la capacidad global de ordenar positivos por encima de negativos a través de todos los umbrales enfrentando TPR frente a FPR.",
+        },
+        {
+          term: "PR-AUC (Precision-Recall Area Under the Curve)",
+          description:
+            "Evalúa el equilibrio entre aciertos positivos predichos y detectados sin usar VN; mucho más informativo en desbalance extremo.",
         },
       ],
     },
@@ -386,6 +541,38 @@ export const ML_U5_T1: StudyTopic = {
             "Es totalmente posible en datos nuevos: significa que tu modelo comete más error cuadrático que simplemente predecir siempre la media de y.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "MAE (Mean Absolute Error)",
+          description:
+            "Mide la distancia media en unidades originales con penalización lineal, más robusta frente a valores atípicos (outliers).",
+        },
+        {
+          term: "MSE (Mean Squared Error)",
+          description:
+            "Promedia las desviaciones elevadas al cuadrado (unidades al cuadrado); útil sobre todo como función de pérdida diferenciable al entrenar.",
+        },
+        {
+          term: "RMSE (Root Mean Squared Error)",
+          description:
+            "Recupera las unidades originales manteniendo penalización fuerte sobre errores grandes; estándar práctico habitual en regresión.",
+        },
+        {
+          term: "R² (Coeficiente de determinación)",
+          description:
+            "Compara el modelo frente a predecir siempre la media (puede ser negativo en Test; no indica la magnitud absoluta del error).",
+        },
+        {
+          term: "MCC (Matthews Correlation Coefficient)",
+          description:
+            "Correlación en [−1, +1] que combina VP, VN, FP y FN; solo es alta si el modelo rinde bien en ambas clases.",
+        },
+        {
+          term: "SMOTE (Synthetic Minority Over-sampling Technique)",
+          description:
+            "Genera ejemplos sintéticos de la clase minoritaria interpolando entre vecinos cercanos (k-NN); aplicar solo en Train.",
+        },
+      ],
     },
     {
       id: "data-leakage-seleccion",
@@ -437,6 +624,33 @@ export const ML_U5_T1: StudyTopic = {
           title: "Preprocesamiento en Train/Val vs. SMOTE exclusivo en Train",
           point:
             "Escalado, imputación y selección de variables se ajustan (fit) en Train y se aplican (transform) a Val/Test; en cambio, oversampling o SMOTE se aplican EXCLUSIVAMENTE sobre el Train de cada fold (nunca se transforma ni remuestrea Val ni Test).",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Target leakage",
+          description:
+            "Una variable de entrada contiene información del resultado que no existiría en el momento real de predecir.",
+        },
+        {
+          term: "Preprocessing leakage",
+          description:
+            "Ajustar escaladores, imputadores o selección de variables sobre todo el dataset antes de dividir los datos.",
+        },
+        {
+          term: "Temporal leakage",
+          description:
+            "Emplear observaciones futuras para entrenar un modelo que luego se evalúa sobre el presente o el pasado.",
+        },
+        {
+          term: "Group leakage",
+          description:
+            "Repartir observaciones relacionadas (mismo cliente, paciente o sesión) entre Train y Validation.",
+        },
+        {
+          term: "Selección práctica de modelos",
+          description:
+            "Comparar estabilidad (dispersión), coste, interpretabilidad y restricciones operativas, no solo la media más alta.",
         },
       ],
     },

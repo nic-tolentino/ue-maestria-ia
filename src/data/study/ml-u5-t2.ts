@@ -94,6 +94,38 @@ export const ML_U5_T2: StudyTopic = {
             "Muchos hiperparámetros regulan el equilibrio sesgo-varianza (bias–variance): subir profundidad eleva riesgo de overfitting, pero endurecer demasiado la regularización provoca underfitting.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Parámetro",
+          description:
+            "Valor interno aprendido automáticamente de los datos al minimizar la función de pérdida en entrenamiento (pesos, coeficientes).",
+        },
+        {
+          term: "Hiperparámetro",
+          description:
+            "Configuración fijada o buscada fuera del entrenamiento que controla la capacidad, regularización y aprendizaje del modelo.",
+        },
+        {
+          term: "Configuración óptima observada (λ*)",
+          description:
+            "Mejor alternativa encontrada dentro del espacio, presupuesto, métrica y validación elegidos (no un óptimo absoluto universal).",
+        },
+        {
+          term: "Profundidad máxima (max_depth)",
+          description:
+            "Hiperparámetro de árboles que limita cuánto se fragmenta el espacio para controlar el equilibrio sesgo-varianza.",
+        },
+        {
+          term: "C y gamma en SVM (Support Vector Machine)",
+          description:
+            "Hiperparámetros de margen máximo que regulan la penalización de errores y el alcance de influencia de cada punto en kernels RBF.",
+        },
+        {
+          term: "Learning rate (Tasa de aprendizaje)",
+          description:
+            "Tamaño de paso en redes y boosting: demasiado alto impide converger y demasiado bajo vuelve lento el entrenamiento.",
+        },
+      ],
     },
     {
       id: "espacio-escalas",
@@ -145,6 +177,38 @@ export const ML_U5_T2: StudyTopic = {
           title: "Una mala escala convierte una búsqueda amplia en una búsqueda ciega",
           point:
             "Para hiperparámetros que abarcan varios órdenes de magnitud (learning rate, C, regularización), el muestreo estadístico (log-uniforme) importa tanto como el rango elegido.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Hiperparámetro categórico",
+          description:
+            "Toma opciones sin orden numérico inherente, como elegir el tipo de kernel ∈ {lineal, rbf, poly}.",
+        },
+        {
+          term: "Hiperparámetro discreto",
+          description:
+            "Toma enteros o valores finitos ordenados, como el número de vecinos o profundidad ∈ {3, 5, 8, 10}.",
+        },
+        {
+          term: "Hiperparámetro continuo",
+          description:
+            "Puede adoptar cualquier número real dentro de un intervalo, como learning rate ∈ [0,0001 · 0,1].",
+        },
+        {
+          term: "Hiperparámetro condicional",
+          description:
+            "Solo tiene sentido cuando se activa otra elección previa (p. ej. el grado polinómico degree si kernel = poly).",
+        },
+        {
+          term: "Escala lineal (uniforme)",
+          description:
+            "Asigna igual peso a diferencias absolutas; en [0,0001 · 0,1] concentra casi el 90 % de muestras en la parte alta.",
+        },
+        {
+          term: "Escala logarítmica (log-uniforme)",
+          description:
+            "Reparte igual probabilidad por cada orden de magnitud (década), ideal para learning rate, C o regularización.",
         },
       ],
     },
@@ -217,6 +281,28 @@ export const ML_U5_T2: StudyTopic = {
             "Si los valores discretos elegidos no cubren la región prometedora, Grid Search jamás podrá descubrirla.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Grid Search (Búsqueda en cuadrícula)",
+          description:
+            "Evalúa exhaustivamente todas las combinaciones discretas prefijadas; determinista pero sufre crecimiento multiplicativo.",
+        },
+        {
+          term: "Random Search (Búsqueda aleatoria)",
+          description:
+            "Muestrea distribuciones con presupuesto fijo y explora muchos más valores distintos en los hiperparámetros relevantes.",
+        },
+        {
+          term: "Explosión combinatoria",
+          description:
+            "Crecimiento multiplicativo del número de entrenamientos (v₁ × v₂ × ... × v_m × K_folds) al añadir dimensiones a una rejilla.",
+        },
+        {
+          term: "Estrategia combinada (Random → Grid)",
+          description:
+            "Explorar primero una región amplia mediante muestreo y refinar después localmente de forma exhaustiva en la zona prometedora.",
+        },
+      ],
     },
     {
       id: "optimizacion-bayesiana",
@@ -266,6 +352,33 @@ export const ML_U5_T2: StudyTopic = {
             "Explorar prueba zonas poco conocidas (alta incertidumbre); explotar prueba configuraciones cercanas a las mejores observadas. Expected Improvement equilibra ambas.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Función objetivo (Objective function)",
+          description:
+            "Evalúa el rendimiento real en validación de una configuración concreta de hiperparámetros.",
+        },
+        {
+          term: "Modelo sustituto (Surrogate model)",
+          description:
+            "Aproxima a partir del historial tanto el rendimiento esperado como la incertidumbre en cada región del espacio.",
+        },
+        {
+          term: "Función de adquisición (Acquisition function)",
+          description:
+            "Decide qué configuración probar a continuación combinando predicción e incertidumbre del modelo sustituto.",
+        },
+        {
+          term: "Expected Improvement",
+          description:
+            "Criterio clásico de adquisición que estima cuánto podría mejorar un punto candidato respecto al mejor rendimiento observado.",
+        },
+        {
+          term: "Exploración vs. Explotación",
+          description:
+            "Equilibrio entre probar regiones poco conocidas (alta incertidumbre) y refinar cerca de las mejores configuraciones ya vistas.",
+        },
+      ],
     },
     {
       id: "metodos-alternativos",
@@ -302,6 +415,28 @@ export const ML_U5_T2: StudyTopic = {
           title: "El punto débil de Hyperband / Successive Halving",
           point:
             "Si un modelo arranca lento en las primeras épocas pero acaba siendo el mejor al final (señal parcial poco informativa), la poda temprana puede descartarlo prematuramente.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Algoritmos evolutivos",
+          description:
+            "Mantienen poblaciones de configuraciones aplicando selección, mutación y recombinación en espacios complejos.",
+        },
+        {
+          term: "Successive Halving / Hyperband",
+          description:
+            "Asignan pocos recursos iniciales a muchas configuraciones y descartan pronto (poda temprana) las menos prometedoras.",
+        },
+        {
+          term: "Métodos basados en gradiente",
+          description:
+            "Optimizan directamente hiperparámetros diferenciables con gran eficiencia, aunque su aplicabilidad es muy limitada.",
+        },
+        {
+          term: "Population Based Training (PBT)",
+          description:
+            "Combina entrenamiento y búsqueda adaptando dinámicamente hiperparámetros de una población mientras entrena.",
         },
       ],
     },
@@ -357,6 +492,28 @@ export const ML_U5_T2: StudyTopic = {
           title: "Qué evalúa realmente Nested CV",
           point:
             "Nested CV evalúa el proceso completo de selección de hiperparámetros (reduciendo el sesgo optimista), no únicamente una configuración fija.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Sesgo optimista de selección",
+          description:
+            "Sobreestimación del rendimiento al elegir el mejor hiperparámetro y reportar su nota sobre los mismos folds de validación.",
+        },
+        {
+          term: "Nested Cross-Validation (Nested CV)",
+          description:
+            "Usa un bucle interno para buscar hiperparámetros y un bucle externo reservado para evaluar el proceso completo de selección.",
+        },
+        {
+          term: "Presupuesto computacional previo",
+          description:
+            "Límite de configuraciones, tiempo, hardware o coste fijado antes de lanzar la búsqueda junto a criterios de parada.",
+        },
+        {
+          term: "Registro de configuraciones fallidas",
+          description:
+            "Guardar intentos que fallaron por memoria, incompatibilidad o tiempo para documentar regiones inviables del espacio.",
         },
       ],
     },

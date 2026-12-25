@@ -33,6 +33,7 @@ import type {
 import type {
   StudyCard,
   StudyMatchCard,
+  StudyMatchPair,
   StudyMcqCard,
   StudyMultiSelectCard,
   StudyQuestionPack,
@@ -928,7 +929,7 @@ function MatchCardRunner({
   isFreePractice: boolean;
   onAutoMiss: () => void;
   onCommitGrade: (grade: StudyGrade) => void;
-  onAdvanceUngraded: (passed: boolean) => void;
+  onAdvanceUngraded: (passed: boolean, missedPairs?: StudyMatchPair[]) => void;
   onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
@@ -941,6 +942,12 @@ function MatchCardRunner({
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [selectedRight, setSelectedRight] = useState<number | null>(null);
   const [matched, setMatched] = useState<Set<number>>(() => new Set());
+  const [revealedUnknown, setRevealedUnknown] = useState<Set<number>>(
+    () => new Set(),
+  );
+  const [missedIndices, setMissedIndices] = useState<Set<number>>(
+    () => new Set(),
+  );
   const [wrongPair, setWrongPair] = useState<{
     left: number;
     right: number;
@@ -952,29 +959,57 @@ function MatchCardRunner({
 
   const attemptPair = (leftOrigIdx: number, rightOrigIdx: number) => {
     if (leftOrigIdx === rightOrigIdx) {
-      setMatched((prev) => {
-        const next = new Set(prev);
-        next.add(leftOrigIdx);
-        if (next.size === card.pairs.length) {
-          onAnswered();
-          if (!ungradedMode && mistakes >= 2 && !autoMissedRef.current) {
-            autoMissedRef.current = true;
-            onAutoMiss();
-          }
-        }
-        return next;
-      });
+      const next = new Set(matched);
+      next.add(leftOrigIdx);
+      setMatched(next);
       setSelectedLeft(null);
       setSelectedRight(null);
       setWrongPair(null);
+      if (next.size === card.pairs.length) {
+        onAnswered();
+        if (!ungradedMode && mistakes >= 2 && !autoMissedRef.current) {
+          autoMissedRef.current = true;
+          onAutoMiss();
+        }
+      }
     } else {
       setMistakes((m) => m + 1);
+      setMissedIndices((prev) => {
+        const next = new Set(prev);
+        next.add(leftOrigIdx);
+        return next;
+      });
       setWrongPair({ left: leftOrigIdx, right: rightOrigIdx });
       setTimeout(() => {
         setWrongPair(null);
         setSelectedLeft(null);
         setSelectedRight(null);
       }, 650);
+    }
+  };
+
+  const handleRevealSelected = () => {
+    if (!isPretest || selectedLeft === null || matched.has(selectedLeft)) return;
+    const idx = selectedLeft;
+    const nextMatched = new Set(matched);
+    nextMatched.add(idx);
+    setMistakes((m) => m + 1);
+    setMissedIndices((prev) => {
+      const next = new Set(prev);
+      next.add(idx);
+      return next;
+    });
+    setRevealedUnknown((prev) => {
+      const next = new Set(prev);
+      next.add(idx);
+      return next;
+    });
+    setMatched(nextMatched);
+    setSelectedLeft(null);
+    setSelectedRight(null);
+    setWrongPair(null);
+    if (nextMatched.size === card.pairs.length) {
+      onAnswered();
     }
   };
 
@@ -1008,10 +1043,22 @@ function MatchCardRunner({
           Toca un <strong>término</strong> a la izquierda y luego su{" "}
           <strong>descripción</strong> a la derecha.
         </span>
-        <span className="font-mono font-semibold text-slate-700">
-          {matched.size}/{card.pairs.length} emparejados · {mistakes}{" "}
-          {mistakes === 1 ? "fallo" : "fallos"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {isPretest && selectedLeft !== null && !allMatched && (
+            <button
+              type="button"
+              onClick={handleRevealSelected}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100"
+              title="Revela la respuesta correcta de este concepto y márcalo para reforzar"
+            >
+              No lo sé · revelar
+            </button>
+          )}
+          <span className="font-mono font-semibold text-slate-700">
+            {matched.size}/{card.pairs.length} emparejados · {mistakes}{" "}
+            {mistakes === 1 ? "fallo" : "fallos"}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1022,12 +1069,16 @@ function MatchCardRunner({
           {columnOrders.left.map((origIdx) => {
             const p = card.pairs[origIdx];
             const isMatched = matched.has(origIdx);
+            const isRevealed = revealedUnknown.has(origIdx);
             const isSelected = selectedLeft === origIdx;
             const isWrong = wrongPair?.left === origIdx;
 
             let cls =
               "border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50";
-            if (isMatched) {
+            if (isMatched && isRevealed) {
+              cls =
+                "border-amber-300 bg-amber-50/80 text-amber-950 opacity-85";
+            } else if (isMatched) {
               cls =
                 "border-emerald-300 bg-emerald-50/80 text-emerald-900 opacity-75";
             } else if (isWrong) {
@@ -1046,9 +1097,12 @@ function MatchCardRunner({
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition sm:text-sm ${cls}`}
               >
                 <span>{p.term}</span>
-                {isMatched && (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                )}
+                {isMatched &&
+                  (isRevealed ? (
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ))}
               </button>
             );
           })}
@@ -1061,12 +1115,16 @@ function MatchCardRunner({
           {columnOrders.right.map((origIdx) => {
             const p = card.pairs[origIdx];
             const isMatched = matched.has(origIdx);
+            const isRevealed = revealedUnknown.has(origIdx);
             const isSelected = selectedRight === origIdx;
             const isWrong = wrongPair?.right === origIdx;
 
             let cls =
               "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50";
-            if (isMatched) {
+            if (isMatched && isRevealed) {
+              cls =
+                "border-amber-300 bg-amber-50/80 text-amber-950 opacity-85";
+            } else if (isMatched) {
               cls =
                 "border-emerald-300 bg-emerald-50/80 text-emerald-900 opacity-75";
             } else if (isWrong) {
@@ -1085,9 +1143,12 @@ function MatchCardRunner({
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs leading-snug transition ${cls}`}
               >
                 <span>{p.description}</span>
-                {isMatched && (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                )}
+                {isMatched &&
+                  (isRevealed ? (
+                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                  ))}
               </button>
             );
           })}
@@ -1141,7 +1202,12 @@ function MatchCardRunner({
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => onAdvanceUngraded(mistakes === 0)}
+                onClick={() =>
+                  onAdvanceUngraded(
+                    mistakes === 0,
+                    Array.from(missedIndices).map((i) => card.pairs[i]),
+                  )
+                }
                 className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
                   isPretest
                     ? "bg-indigo-600 hover:bg-indigo-700"
@@ -1236,6 +1302,9 @@ export function TopicPracticeModal({
   const [sessionOutcomes, setSessionOutcomes] = useState<
     Record<string, "pass" | "miss">
   >({});
+  const [sessionMissedPairs, setSessionMissedPairs] = useState<
+    StudyMatchPair[]
+  >([]);
   const [finished, setFinished] = useState(false);
   const exposedPretestIdsRef = useRef<Set<string>>(new Set());
 
@@ -1257,9 +1326,10 @@ export function TopicPracticeModal({
   const currentItem = currentPres?.item;
   const currentCard = currentItem?.card;
 
-  // Track which cards were actually seen in pretest so we record exact exposure
+  // Track which real cards were actually seen in pretest so we record exact exposure
+  // (synthetic __diag / __triage / __rapid matching decks never need MCQ variant exposure)
   useEffect(() => {
-    if (isPretest && currentCard) {
+    if (isPretest && currentCard && !currentCard.id.startsWith("__")) {
       exposedPretestIdsRef.current.add(currentCard.id);
     }
   }, [isPretest, currentCard]);
@@ -1284,6 +1354,7 @@ export function TopicPracticeModal({
     setIndex(0);
     setAnsweredCurrent(false);
     setSessionOutcomes({});
+    setSessionMissedPairs([]);
     setFinished(false);
   };
 
@@ -1318,12 +1389,18 @@ export function TopicPracticeModal({
     advance();
   };
 
-  const handleAdvanceUngraded = (passed: boolean) => {
+  const handleAdvanceUngraded = (
+    passed: boolean,
+    missedPairs?: StudyMatchPair[],
+  ) => {
     if (currentCard) {
       setSessionOutcomes((prev) => ({
         ...prev,
         [currentCard.id]: prev[currentCard.id] ?? (passed ? "pass" : "miss"),
       }));
+    }
+    if (missedPairs && missedPairs.length > 0) {
+      setSessionMissedPairs((prev) => [...prev, ...missedPairs]);
     }
     advance();
   };
@@ -1339,6 +1416,22 @@ export function TopicPracticeModal({
   const missedPresentations = deck.filter(
     (p) => sessionOutcomes[p.item.card.id] === "miss",
   );
+  const isMatchOnlyPretest =
+    isPretest &&
+    deck.length > 0 &&
+    deck.every((p) => p.item.card.type === "match");
+  const totalDiagnosticPairs = isMatchOnlyPretest
+    ? deck.reduce(
+        (sum, p) =>
+          sum + (p.item.card.type === "match" ? p.item.card.pairs.length : 0),
+        0,
+      )
+    : 0;
+  const cleanDiagnosticPairs = Math.max(
+    0,
+    totalDiagnosticPairs - sessionMissedPairs.length,
+  );
+  const firstTopicInDeck = deck.find((p) => p.item.topic)?.item.topic;
   const allFreePractice =
     !isPretest && deck.length > 0 && deck.every((p) => p.isFreePractice);
 
@@ -1428,21 +1521,29 @@ export function TopicPracticeModal({
                   <h3 className="mt-1 text-2xl font-bold text-slate-950">
                     {deck.length === 0
                       ? "No hay tarjetas en esta cola"
-                      : isPretest
-                        ? `Aciertos previos: ${passedCount} / ${deck.length}`
-                        : `Aciertos: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
+                      : isMatchOnlyPretest
+                        ? `Dominados a la primera: ${cleanDiagnosticPairs} / ${totalDiagnosticPairs} conceptos`
+                        : isPretest
+                          ? `Aciertos previos: ${passedCount} / ${deck.length}`
+                          : `Aciertos: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
                   </h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {items.length > 0 && !isPretest && (
+                  {items.length > 0 && (!isPretest || isMatchOnlyPretest) && (
                     <button
                       type="button"
                       onClick={handleRestart}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                      title="Repite las preguntas en modo repaso libre (no altera los intervalos FSRS ya guardados hoy)"
+                      title={
+                        isMatchOnlyPretest
+                          ? "Repite el emparejamiento rápido (sin impacto en FSRS)"
+                          : "Repite las preguntas en modo repaso libre (no altera los intervalos FSRS ya guardados hoy)"
+                      }
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Repaso libre</span>
+                      <span>
+                        {isMatchOnlyPretest ? "Repetir" : "Repaso libre"}
+                      </span>
                     </button>
                   )}
                   <button
@@ -1451,13 +1552,54 @@ export function TopicPracticeModal({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                   >
                     <span>
-                      {isPretest ? "Empezar a leer el tema" : "Volver al estudio"}
+                      {isPretest ? "Volver al contenido" : "Volver al estudio"}
                     </span>
                   </button>
                 </div>
               </div>
 
-              {missedPresentations.length > 0 ? (
+              {isMatchOnlyPretest && sessionMissedPairs.length > 0 ? (
+                <div className="mt-6">
+                  <p className="mb-2.5 text-xs font-bold uppercase tracking-wide text-indigo-700">
+                    Conceptos a reforzar ({sessionMissedPairs.length})
+                  </p>
+                  <div className="space-y-2">
+                    {sessionMissedPairs.map((pair, pairIdx) => (
+                      <div
+                        key={`${pair.term}-${pairIdx}`}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/50 px-4 py-3 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900">
+                              {pair.term}
+                            </span>
+                            {pair.sectionLabel && (
+                              <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-indigo-700 ring-1 ring-indigo-200">
+                                {pair.sectionLabel}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-slate-600">
+                            {pair.description}
+                          </p>
+                        </div>
+                        {firstTopicInDeck && pair.sectionId && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onJumpToSection(firstTopicInDeck, pair.sectionId!)
+                            }
+                            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
+                          >
+                            Ir a {pair.sectionLabel ?? "este apartado"} →
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : !isMatchOnlyPretest && missedPresentations.length > 0 ? (
                 <div className="mt-6">
                   <p
                     className={`mb-2.5 text-xs font-bold uppercase tracking-wide ${

@@ -61,6 +61,23 @@ export const ML_U5_T3: StudyTopic = {
             "La automatización elimina revisiones manuales repetitivas e implícitas, pero mantiene criterios explícitos y supervisión humana en decisiones de alto impacto.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Estado oculto en notebooks",
+          description:
+            "Ejecutar celdas fuera de orden altera variables en memoria y rompe la reproducibilidad sin que el archivo lo refleje.",
+        },
+        {
+          term: "Transición progresiva a pipeline",
+          description:
+            "Mantener la exploración interactiva en cuadernos y trasladar la lógica madura a funciones reutilizables, parámetros externos y etapas orquestadas.",
+        },
+        {
+          term: "Supervisión humana en automatización",
+          description:
+            "Elimina pasos manuales repetitivos pero conserva umbrales explícitos y validación por personas en decisiones de alto impacto.",
+        },
+      ],
     },
     {
       id: "arquitectura-pipeline",
@@ -106,6 +123,28 @@ export const ML_U5_T3: StudyTopic = {
             "Ajustar un escalador o imputador con todo el dataset (train + validation + test) contamina la evaluación; siempre debe ajustarse solo en Train y guardarse junto al modelo.",
         },
       ],
+      diagnosticPairs: [
+        {
+          term: "Contrato de datos (Data contract)",
+          description:
+            "Expectativas explícitas de esquema, tipos, rangos, nulos y distribuciones validadas ANTES de entrenar.",
+        },
+        {
+          term: "Preprocesamiento reproducible",
+          description:
+            "Ajustar imputación, escalado o codificación únicamente en Train, encapsularlos en el pipeline y persistirlos junto al modelo.",
+        },
+        {
+          term: "Límite de las semillas aleatorias",
+          description:
+            "Reducen la variabilidad pero no garantizan igualdad bit a bit (GPU/paralelismo); reproducir exige poder reconstruir el proceso.",
+        },
+        {
+          term: "Criterio de mejora práctica (baseline + δ)",
+          description:
+            "Regla automática que exige superar el modelo de referencia por un margen relevante además de estabilidad y límites operativos.",
+        },
+      ],
     },
     {
       id: "pruebas-ml",
@@ -146,6 +185,33 @@ export const ML_U5_T3: StudyTopic = {
           title: "No confundir pruebas de código con pruebas de modelo",
           point:
             "Las pruebas de código validan lógica determinista (p. ej. una función de escalado o serialización); las pruebas de modelo validan propiedades estadísticas (calidad mínima, estabilidad y validez de predicciones).",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Pruebas de datos",
+          description:
+            "Verifican esquema, tipos, rangos, valores ausentes, duplicados y distribuciones del dataset de entrada.",
+        },
+        {
+          term: "Pruebas de código",
+          description:
+            "Comprueban funciones deterministas aisladas como transformaciones, cálculo de métricas y serialización.",
+        },
+        {
+          term: "Pruebas de modelo",
+          description:
+            "Evalúan propiedades estadísticas: rendimiento mínimo, estabilidad entre folds y ausencia de predicciones inválidas (NaN).",
+        },
+        {
+          term: "Pruebas de integración",
+          description:
+            "Comprueban de extremo a extremo que todas las etapas del pipeline encajan juntas sobre un dataset pequeño representativo.",
+        },
+        {
+          term: "Pruebas de rendimiento",
+          description:
+            "Miden tiempo de entrenamiento, memoria, tamaño del artefacto y latencia de predicción frente a regresiones operativas.",
         },
       ],
     },
@@ -189,6 +255,28 @@ export const ML_U5_T3: StudyTopic = {
           title: "El registro de modelos NO sustituye al despliegue",
           point:
             "En la automatización del entrenamiento, el registro controla versiones, vínculos y estados de aceptación del artefacto, pero es una etapa previa y separada del despliegue en producción.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Versionado triple (Código + Datos + Modelo)",
+          description:
+            "Vincular en cada run el commit de código, el snapshot/hash de datos y el identificador del modelo para reconstruir resultados.",
+        },
+        {
+          term: "Configuraciones externas (YAML / JSON)",
+          description:
+            "Separar rutas, hiperparámetros, semillas y umbrales de la lógica del pipeline para versionarlos y validarlos antes de ejecutar.",
+        },
+        {
+          term: "Seguimiento de experimentos (Experiment tracking)",
+          description:
+            "Registrar cada run trazable con parámetros, métricas, artefactos y estado — incluyendo también los experimentos fallidos.",
+        },
+        {
+          term: "Registro de modelos (Model registry)",
+          description:
+            "Repositorio versionado del paquete completo de artefactos y estados (candidato, validado, rechazado), separado del despliegue.",
         },
       ],
     },
@@ -241,6 +329,33 @@ export const ML_U5_T3: StudyTopic = {
           title: "No ocultar errores de datos con reintentos automáticos",
           point:
             "Reintentar un error determinista (esquema roto o configuración incompatible) solo desperdicia cómputo y retrasa la alerta; los reintentos son solo para fallos transitorios.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "Pipeline vs. Orquestador",
+          description:
+            "Distinción entre definir la lógica de entrenamiento de Machine Learning y coordinar cuándo y cómo corren las tareas, dependencias y alertas.",
+        },
+        {
+          term: "Grafo acíclico dirigido (DAG · Directed Acyclic Graph)",
+          description:
+            "Representación de tareas como nodos y dependencias como aristas que permite paralelismo y bloquea etapas tras un fallo previo.",
+        },
+        {
+          term: "Política de reintentos (Retries)",
+          description:
+            "Reservada solo a fallos transitorios (red o fuente temporalmente caída); ante un esquema roto se debe detener y alertar.",
+        },
+        {
+          term: "Idempotencia",
+          description:
+            "Propiedad de una tarea que al repetirse con las mismas entradas produce el mismo estado limpio sin duplicar artefactos.",
+        },
+        {
+          term: "Reentrenamiento automático",
+          description:
+            "Flujo activado por calendario o eventos que genera un modelo candidato evaluado frente al baseline (no lo despliega automáticamente).",
         },
       ],
     },
@@ -297,6 +412,33 @@ export const ML_U5_T3: StudyTopic = {
           title: "No sobre-ingenierizar antes de tiempo",
           point:
             "No todas las organizaciones necesitan Kubeflow ni plataformas distribuidas; elegir una herramienta desproporcionada antes de estabilizar el proceso incrementa la deuda técnica.",
+        },
+      ],
+      diagnosticPairs: [
+        {
+          term: "MLflow",
+          description:
+            "Herramienta centrada en seguimiento de experimentos, parámetros, métricas, artefactos y registro de modelos.",
+        },
+        {
+          term: "DVC (Data Version Control)",
+          description:
+            "Herramienta para versionar datasets y definir pipelines reproducibles vinculados directamente a Git.",
+        },
+        {
+          term: "Apache Airflow",
+          description:
+            "Orquestador general basado en DAGs para gestionar dependencias, planificación horaria, estados y reintentos.",
+        },
+        {
+          term: "Kubeflow Pipelines",
+          description:
+            "Plataforma para definir y ejecutar flujos de Machine Learning distribuidos sobre Kubernetes.",
+        },
+        {
+          term: "Proporcionalidad y deuda técnica",
+          description:
+            "Ajustar la complejidad de la plataforma a la madurez del flujo; sobre-ingenierizar antes de estabilizar acumula costes futuros innecesarios.",
         },
       ],
     },

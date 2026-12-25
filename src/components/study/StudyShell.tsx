@@ -35,15 +35,23 @@ import {
 import {
   buildDailyQueue,
   buildPretestDeck,
+  buildRapidRevisionQuiz,
+  buildSectionConceptDiagnostic,
+  buildTemaConceptDiagnostic,
+  buildUnitRapidRevisionQuiz,
+  collectTopicDiagnosticPairs,
   createEmptyStore,
   getSectionMetrics,
   getTopicMetrics,
   gradeStudyCard,
+  loadCachedConceptRun,
   loadStudyStore,
   recordPretestExposure,
   recordTopicViewed,
   saveStudyStore,
   setPackUnlocked,
+  type CachedConceptRun,
+  type ConceptQuizQuestion,
   type GradeCardOptions,
   type MasteryStatus,
   type StudyGrade,
@@ -60,6 +68,7 @@ import type {
   StudyQuestionPack,
   StudyTopic,
 } from "@/types/study";
+import { ConceptQuizModal } from "./ConceptQuizModal";
 import { FsrsInfoModal } from "./FsrsInfoModal";
 import { ReportIssueModal, type ReportTarget } from "./ReportIssueModal";
 import { StudyDashboard } from "./StudyDashboard";
@@ -83,6 +92,18 @@ interface ActivePracticeSession {
   mode: "daily" | "topic" | "pretest";
   title: string;
   items: PracticeQueueItem[];
+}
+
+interface ActiveConceptSession {
+  key: string;
+  topic?: StudyTopic;
+  topics?: StudyTopic[];
+  cacheKeyId: string;
+  mode: "diagnostic" | "rapid-revision";
+  scopeId: string; // "topic" | "unit" | sectionId
+  title: string;
+  questions: ConceptQuizQuestion[];
+  initialCachedRun?: CachedConceptRun | null;
 }
 
 function scorePillClass(status: MasteryStatus): string {
@@ -144,9 +165,14 @@ export function StudyShell({
   >(() => ({ [initialTopic?.courseId ?? "ml"]: true }));
   const [practiceSession, setPracticeSession] =
     useState<ActivePracticeSession | null>(null);
+  const [conceptSession, setConceptSession] =
+    useState<ActiveConceptSession | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [conceptCacheTick, setConceptCacheTick] = useState(0);
 
   // Hydrate FSRS store + optional Sync config from localStorage on client mount
   useEffect(() => {
+    setHydrated(true);
     const loaded = loadStudyStore();
     const effectiveStore = initialTopic
       ? recordTopicViewed(loaded, initialTopic.id)
@@ -464,16 +490,137 @@ export function StudyShell({
   }, []);
 
   const launchTopicPretest = useCallback((topic: StudyTopic) => {
+    const conceptQuestions = buildTemaConceptDiagnostic(topic);
+    if (conceptQuestions.length > 0) {
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `ctriage-${topic.id}-${Date.now()}`,
+        topic,
+        cacheKeyId: topic.id,
+        mode: "diagnostic",
+        scopeId: "topic",
+        title: `Diagnóstico del tema · Tema ${topic.topicNumber}`,
+        questions: conceptQuestions,
+      });
+      return;
+    }
     const cards = buildPretestDeck(topic);
     if (cards.length === 0) return;
     setMobileMenuOpen(false);
     setPracticeSession({
       key: `pretest-${topic.id}-${Date.now()}`,
       mode: "pretest",
-      title: `Diagnóstico previo · Tema ${topic.topicNumber}`,
+      title: `Diagnóstico del tema · Tema ${topic.topicNumber}`,
       items: cards.map((card) => ({ topic, card })),
     });
   }, []);
+
+  const launchSectionDiagnostic = useCallback(
+    (topic: StudyTopic, sectionId: string) => {
+      const questions = buildSectionConceptDiagnostic(topic, sectionId);
+      if (questions.length === 0) return;
+      const sec = topic.sections.find((s) => s.id === sectionId);
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `cdiag-${topic.id}-${sectionId}-${Date.now()}`,
+        topic,
+        cacheKeyId: topic.id,
+        mode: "diagnostic",
+        scopeId: sectionId,
+        title: sec
+          ? `Diagnóstico · Apartado ${sec.number}`
+          : `Diagnóstico · Tema ${topic.topicNumber}`,
+        questions,
+      });
+    },
+    [],
+  );
+
+  const launchRapidRevision = useCallback(
+    (topic: StudyTopic, onlyTerms?: string[]) => {
+      const questions = buildRapidRevisionQuiz(topic, onlyTerms);
+      if (questions.length === 0) return;
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `crapid-${topic.id}-${Date.now()}`,
+        topic,
+        cacheKeyId: topic.id,
+        mode: "rapid-revision",
+        scopeId: "topic",
+        title: onlyTerms
+          ? `Repaso exprés · Solo fallados (${questions.length})`
+          : `Repaso exprés de conceptos · Tema ${topic.topicNumber}`,
+        questions,
+      });
+    },
+    [],
+  );
+
+  const launchUnitRapidRevision = useCallback(
+    (
+      courseId: string,
+      unitNumber: number,
+      unitTopics: StudyTopic[],
+      onlyTerms?: string[],
+    ) => {
+      const questions = buildUnitRapidRevisionQuiz(unitTopics, 10, onlyTerms);
+      if (questions.length === 0) return;
+      const cacheKeyId = `unit-${courseId}-u${unitNumber}`;
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `curapid-${cacheKeyId}-${Date.now()}`,
+        topics: unitTopics,
+        cacheKeyId,
+        mode: "rapid-revision",
+        scopeId: "unit",
+        title: onlyTerms
+          ? `Repaso exprés · Solo fallados (${questions.length})`
+          : `Repaso exprés · Unidad ${unitNumber}`,
+        questions,
+      });
+    },
+    [],
+  );
+
+  const openCachedConceptSummary = useCallback(
+    (topic: StudyTopic, cached: CachedConceptRun) => {
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `ccached-${topic.id}-${cached.mode}-${cached.scopeId}-${Date.now()}`,
+        topic,
+        cacheKeyId: topic.id,
+        mode: cached.mode,
+        scopeId: cached.scopeId,
+        title: cached.title,
+        questions: [],
+        initialCachedRun: cached,
+      });
+    },
+    [],
+  );
+
+  const openCachedUnitSummary = useCallback(
+    (
+      courseId: string,
+      unitNumber: number,
+      unitTopics: StudyTopic[],
+      cached: CachedConceptRun,
+    ) => {
+      const cacheKeyId = `unit-${courseId}-u${unitNumber}`;
+      setMobileMenuOpen(false);
+      setConceptSession({
+        key: `cucached-${cacheKeyId}-${Date.now()}`,
+        topics: unitTopics,
+        cacheKeyId,
+        mode: cached.mode,
+        scopeId: cached.scopeId,
+        title: cached.title,
+        questions: [],
+        initialCachedRun: cached,
+      });
+    },
+    [],
+  );
 
   const launchTopicPractice = useCallback(
     (topic: StudyTopic, sectionId?: string) => {
@@ -564,6 +711,7 @@ export function StudyShell({
   const handleJumpToSection = useCallback(
     (topic: StudyTopic, sectionId: string) => {
       setPracticeSession(null);
+      setConceptSession(null);
       setSelectedTopicId(topic.id);
       setMainView("topic");
       setMobileMenuOpen(false);
@@ -992,6 +1140,11 @@ export function StudyShell({
                 selectedUnitRef.courseId,
                 selectedUnitRef.unitNumber,
               );
+              void conceptCacheTick;
+              const unitCacheKey = `unit-${selectedUnitRef.courseId}-u${selectedUnitRef.unitNumber}`;
+              const cachedUnitRev = hydrated
+                ? loadCachedConceptRun(unitCacheKey, "rapid-revision", "unit")
+                : null;
               return (
                 <StudyUnitView
                   courseId={selectedUnitRef.courseId}
@@ -999,6 +1152,22 @@ export function StudyShell({
                   topics={unitTopics}
                   packs={unitPacks}
                   store={store}
+                  cachedUnitRevision={cachedUnitRev}
+                  onStartUnitRapidRevision={() =>
+                    launchUnitRapidRevision(
+                      selectedUnitRef.courseId,
+                      selectedUnitRef.unitNumber,
+                      unitTopics,
+                    )
+                  }
+                  onOpenCachedUnitSummary={(cached) =>
+                    openCachedUnitSummary(
+                      selectedUnitRef.courseId,
+                      selectedUnitRef.unitNumber,
+                      unitTopics,
+                      cached,
+                    )
+                  }
                   onOpenTopic={handleOpenTopic}
                   onTogglePack={handleTogglePack}
                   onPracticePack={launchPackPractice}
@@ -1086,95 +1255,174 @@ export function StudyShell({
                 </div>
 
                 {/* Action Bar */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => launchTopicPractice(activeTopic)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 sm:px-4"
-                    >
-                      <Brain className="h-4 w-4 text-indigo-300" />
-                      <span>
-                        Practicar tema ({activeTopic.cards.length} tarj.)
-                      </span>
-                    </button>
-                    {activeTopicMetrics.seenCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => launchTopicPretest(activeTopic)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
-                        title="Repaso diagnóstico rápido de 3 preguntas (2 conceptos clave + glosario) sin modificar FSRS"
-                      >
-                        <Compass className="h-3.5 w-3.5" />
-                        <span>Diagnóstico (3)</span>
-                      </button>
-                    )}
-                  </div>
+                {(() => {
+                  // Reference conceptCacheTick so cached summary chips refresh immediately after completing a run
+                  void conceptCacheTick;
+                  const totalDiagnosticConcepts =
+                    collectTopicDiagnosticPairs(activeTopic).length;
+                  const sectionsWithDiagCount = activeTopic.sections.filter(
+                    (s) => s.diagnosticPairs && s.diagnosticPairs.length > 0,
+                  ).length;
+                  const cachedRapidRun = hydrated
+                    ? loadCachedConceptRun(
+                        activeTopic.id,
+                        "rapid-revision",
+                        "topic",
+                      )
+                    : null;
+                  const cachedTopicDiagRun = hydrated
+                    ? loadCachedConceptRun(
+                        activeTopic.id,
+                        "diagnostic",
+                        "topic",
+                      )
+                    : null;
+                  const latestTopicConceptSummary =
+                    cachedRapidRun && cachedTopicDiagRun
+                      ? cachedRapidRun.completedAt >=
+                        cachedTopicDiagRun.completedAt
+                        ? cachedRapidRun
+                        : cachedTopicDiagRun
+                      : (cachedRapidRun ?? cachedTopicDiagRun);
 
-                  <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-medium text-slate-700">
-                      <Clock className="h-3.5 w-3.5 text-slate-500" />~
-                      {activeTopic.estimatedMinutes} min
-                    </span>
-                    {activeTopic.canvasUrl && (
-                      <a
-                        href={activeTopic.canvasUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        <span>PDF</span>
-                        <ExternalLink className="h-3 w-3 text-slate-400" />
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setReportTarget({
-                          topicId: activeTopic.id,
-                          topicTitle: activeTopic.title,
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800"
-                      title="Reportar error o sugerencia en este tema"
-                    >
-                      <Flag className="h-3 w-3" />
-                      <span className="hidden sm:inline">Reportar</span>
-                    </button>
-                  </div>
-                </div>
+                  return (
+                    <>
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-slate-100 pt-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => launchTopicPractice(activeTopic)}
+                            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 sm:px-4"
+                          >
+                            <Brain className="h-4 w-4 text-indigo-300" />
+                            <span>
+                              Practicar tema ({activeTopic.cards.length} tarj.)
+                            </span>
+                          </button>
+                          {activeTopicMetrics.seenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => launchTopicPretest(activeTopic)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                              title="Diagnóstico rápido: lee cada descripción y elige el concepto (1 por apartado · resumen al final · sin impacto en FSRS)"
+                            >
+                              <Compass className="h-3.5 w-3.5" />
+                              <span>
+                                Diagnóstico ({sectionsWithDiagCount || 3})
+                              </span>
+                            </button>
+                          )}
+                          {totalDiagnosticConcepts >= 3 && (
+                            <button
+                              type="button"
+                              onClick={() => launchRapidRevision(activeTopic)}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
+                              title="Repaso exprés pre-examen: identifica todos los conceptos clave y definiciones del tema con corrección inmediata y resumen por apartado"
+                            >
+                              <Shuffle className="h-3.5 w-3.5" />
+                              <span>
+                                Repaso exprés ({totalDiagnosticConcepts})
+                              </span>
+                            </button>
+                          )}
+                          {latestTopicConceptSummary && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openCachedConceptSummary(
+                                  activeTopic,
+                                  latestTopicConceptSummary,
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                              title="Reabre el último resumen guardado ordenado por apartados para repasar tus fallos"
+                            >
+                              <span>
+                                Último resumen (
+                                {latestTopicConceptSummary.correct}/
+                                {latestTopicConceptSummary.total})
+                              </span>
+                            </button>
+                          )}
+                        </div>
 
-                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700 sm:p-3.5 sm:text-sm">
-                  {activeTopic.overview}
-                </div>
-
-                {/* Pre-Study Diagnostic Callout (prominent before first practice) */}
-                {activeTopicMetrics.seenCount === 0 && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
-                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                      <Compass className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                      <div className="min-w-0 text-xs leading-relaxed text-indigo-950">
-                        <p className="font-bold">
-                          ¿Primera vez en este tema? Prueba un diagnóstico rápido
-                          antes de leer
-                        </p>
-                        <p className="mt-0.5 text-indigo-900/85">
-                          3 preguntas clave (2 conceptos principales + 1 bloque
-                          de glosario) <strong>sin afectar a tu FSRS</strong>:
-                          activa tu atención y te indica qué apartados priorizar.
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 font-medium text-slate-700">
+                            <Clock className="h-3.5 w-3.5 text-slate-500" />~
+                            {activeTopic.estimatedMinutes} min
+                          </span>
+                          {activeTopic.canvasUrl && (
+                            <a
+                              href={activeTopic.canvasUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                              <span>PDF</span>
+                              <ExternalLink className="h-3 w-3 text-slate-400" />
+                            </a>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setReportTarget({
+                                topicId: activeTopic.id,
+                                topicTitle: activeTopic.title,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800"
+                            title="Reportar error o sugerencia en este tema"
+                          >
+                            <Flag className="h-3 w-3" />
+                            <span className="hidden sm:inline">Reportar</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => launchTopicPretest(activeTopic)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-                    >
-                      <Compass className="h-3.5 w-3.5" />
-                      <span>Hacer diagnóstico (3)</span>
-                    </button>
-                  </div>
-                )}
+
+                      <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700 sm:p-3.5 sm:text-sm">
+                        {activeTopic.overview}
+                      </div>
+
+                      {/* Pre-Study Diagnostic Callout (prominent before first practice) */}
+                      {activeTopicMetrics.seenCount === 0 && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5">
+                          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                            <Compass className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                            <div className="min-w-0 text-xs leading-relaxed text-indigo-950">
+                              <p className="font-bold">
+                                ¿Primera vez en este tema? Diagnóstico rápido
+                                antes de estudiar
+                              </p>
+                              <p className="mt-0.5 text-indigo-900/85">
+                                {sectionsWithDiagCount >= 3
+                                  ? `Empareja ${sectionsWithDiagCount} conceptos clave (1 por apartado) `
+                                  : "3 preguntas clave "}
+                                <strong>sin afectar a tu FSRS</strong> para
+                                detectar qué apartados priorizar. También puedes
+                                lanzar un diagnóstico individual en cada
+                                apartado.
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => launchTopicPretest(activeTopic)}
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+                          >
+                            <Compass className="h-3.5 w-3.5" />
+                            <span>
+                              Diagnóstico del tema (
+                              {sectionsWithDiagCount >= 3
+                                ? sectionsWithDiagCount
+                                : 3}
+                              )
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Vertical Table of Contents (opens selected Apartado in accordion) */}
                 <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 sm:p-3.5">
@@ -1225,6 +1473,19 @@ export function StudyShell({
                               {secMetrics.masteryPct}% · {secMetrics.totalCards}{" "}
                               tarj.
                             </button>
+                            {sec.diagnosticPairs &&
+                              sec.diagnosticPairs.length >= 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    launchSectionDiagnostic(activeTopic, sec.id)
+                                  }
+                                  className="rounded-lg border border-indigo-200 bg-indigo-50/70 px-2 py-0.5 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                                  title={`Diagnóstico rápido antes de estudiar este apartado (${sec.diagnosticPairs.length} conceptos · sin impacto en FSRS)`}
+                                >
+                                  Diagnóstico
+                                </button>
+                              )}
                             {secMetrics.totalCards > 0 && (
                               <button
                                 type="button"
@@ -1370,6 +1631,63 @@ export function StudyShell({
                     {/* Expanded Section Body */}
                     {isOpen && (
                       <div className="border-t border-slate-100 px-4 pt-4 pb-5 sm:px-6 sm:pb-6">
+                        {section.diagnosticPairs &&
+                          section.diagnosticPairs.length >= 1 &&
+                          (() => {
+                            void conceptCacheTick;
+                            const cachedSecDiag = hydrated
+                              ? loadCachedConceptRun(
+                                  activeTopic.id,
+                                  "diagnostic",
+                                  section.id,
+                                )
+                              : null;
+                            return (
+                              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-100 bg-indigo-50/50 px-3 py-2 text-xs">
+                                <span className="text-indigo-950/90">
+                                  <strong>Antes de estudiar:</strong> comprueba
+                                  qué conceptos de este apartado ya reconoces (
+                                  {section.diagnosticPairs.length}{" "}
+                                  {section.diagnosticPairs.length === 1
+                                    ? "concepto"
+                                    : "conceptos"}{" "}
+                                  · sin impacto en FSRS).
+                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {cachedSecDiag && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        openCachedConceptSummary(
+                                          activeTopic,
+                                          cachedSecDiag,
+                                        )
+                                      }
+                                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                                      title="Ver resumen de tu último diagnóstico en este apartado"
+                                    >
+                                      Resumen ({cachedSecDiag.correct}/
+                                      {cachedSecDiag.total})
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      launchSectionDiagnostic(
+                                        activeTopic,
+                                        section.id,
+                                      )
+                                    }
+                                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                                  >
+                                    <Compass className="h-3 w-3" />
+                                    <span>Diagnóstico rápido</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
+
                         <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
                           {section.intuition}
                         </p>
@@ -1696,6 +2014,62 @@ export function StudyShell({
           onJumpToSection={handleJumpToSection}
           onReportIssue={(target) => setReportTarget(target)}
           onClose={() => setPracticeSession(null)}
+        />
+      )}
+
+      {/* Full-Screen Concept Diagnostic & Pre-Exam Rapid Revision Modal */}
+      {conceptSession && (
+        <ConceptQuizModal
+          key={conceptSession.key}
+          topic={conceptSession.topic}
+          topics={conceptSession.topics}
+          cacheKeyId={conceptSession.cacheKeyId}
+          mode={conceptSession.mode}
+          scopeId={conceptSession.scopeId}
+          title={conceptSession.title}
+          questions={conceptSession.questions}
+          initialCachedRun={conceptSession.initialCachedRun}
+          onRetryMissed={(missedTerms) => {
+            if (conceptSession.scopeId === "unit" && conceptSession.topics) {
+              const first = conceptSession.topics[0];
+              if (first) {
+                launchUnitRapidRevision(
+                  first.courseId,
+                  first.unitNumber,
+                  conceptSession.topics,
+                  missedTerms,
+                );
+              }
+            } else if (conceptSession.topic) {
+              launchRapidRevision(conceptSession.topic, missedTerms);
+            }
+          }}
+          onRestartFull={() => {
+            if (conceptSession.scopeId === "unit" && conceptSession.topics) {
+              const first = conceptSession.topics[0];
+              if (first) {
+                launchUnitRapidRevision(
+                  first.courseId,
+                  first.unitNumber,
+                  conceptSession.topics,
+                );
+              }
+            } else if (conceptSession.topic) {
+              if (conceptSession.mode === "rapid-revision") {
+                launchRapidRevision(conceptSession.topic);
+              } else if (conceptSession.scopeId === "topic") {
+                launchTopicPretest(conceptSession.topic);
+              } else {
+                launchSectionDiagnostic(
+                  conceptSession.topic,
+                  conceptSession.scopeId,
+                );
+              }
+            }
+          }}
+          onJumpToSection={handleJumpToSection}
+          onSavedRun={() => setConceptCacheTick((n) => n + 1)}
+          onClose={() => setConceptSession(null)}
         />
       )}
 

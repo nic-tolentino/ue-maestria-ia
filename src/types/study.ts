@@ -54,6 +54,13 @@ export interface StudySection {
   codeBridge?: string;
   diagramId?: StudyDiagramId;
   examTraps?: StudyExamTrap[];
+  /**
+   * Natural, concept-driven pairs (no fixed quota) powering:
+   * 1) Per-Apartado pre-study diagnostic (when >= 3 pairs)
+   * 2) Per-Tema triage diagnostic (sampling across all Apartados)
+   * 3) Pre-exam rapid conceptual revision (pooled with Glossary)
+   */
+  diagnosticPairs?: StudyMatchPair[];
 }
 
 export interface StudyGlossaryItem {
@@ -105,6 +112,10 @@ export interface StudyMultiSelectCard extends BaseStudyCard {
 export interface StudyMatchPair {
   term: string; // e.g. "Sobreajuste (Overfitting)"
   description: string; // Key idea / description
+  /** Optional origin Apartado ID (populated when sampling across sections for Tema diagnostics) */
+  sectionId?: string;
+  /** Optional display label of the origin Apartado (e.g. "Apartado 4") */
+  sectionLabel?: string;
 }
 
 export interface StudyMatchCard extends BaseStudyCard {

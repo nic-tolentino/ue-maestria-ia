@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Layers,
   Lock,
+  Shuffle,
   Sparkles,
   Unlock,
   Users,
@@ -18,8 +19,10 @@ import {
   getCourseExamInfo,
   getPackMetrics,
   getTopicMetrics,
+  getUnitRapidRevisionCount,
   getUnlockedPacksMetrics,
   isPackUnlocked,
+  type CachedConceptRun,
   type MasteryStatus,
   type StudyProgressStore,
 } from "@/lib/study-srs";
@@ -35,6 +38,9 @@ interface StudyUnitViewProps {
   topics: StudyTopic[];
   packs: StudyQuestionPack[];
   store: StudyProgressStore;
+  cachedUnitRevision?: CachedConceptRun | null;
+  onStartUnitRapidRevision?: () => void;
+  onOpenCachedUnitSummary?: (cached: CachedConceptRun) => void;
   onOpenTopic: (topic: StudyTopic, mode?: "summary" | "practice") => void;
   onTogglePack: (packId: string, unlocked: boolean) => void;
   onPracticePack: (pack: StudyQuestionPack) => void;
@@ -83,6 +89,9 @@ export function StudyUnitView({
   topics,
   packs,
   store,
+  cachedUnitRevision,
+  onStartUnitRapidRevision,
+  onOpenCachedUnitSummary,
   onOpenTopic,
   onTogglePack,
   onPracticePack,
@@ -96,6 +105,7 @@ export function StudyUnitView({
   const coreCards = topics.flatMap((t) => t.cards);
   const coreMetrics = getCardsMetrics(coreCards, store, now, examDate);
   const unlockedPacksSummary = getUnlockedPacksMetrics(packs, store, now);
+  const unitRapidCount = getUnitRapidRevisionCount(topics, 10);
 
   const companionGuides = (unit.resources ?? []).filter(
     (r) => r.kind !== "pdf",
@@ -207,6 +217,52 @@ export function StudyUnitView({
             )}
           </div>
         )}
+
+        {/* Unit-Level Pre-Exam Rapid Revision (~10 core concepts per Tema) */}
+        {topics.length >= 2 &&
+          unitRapidCount >= 3 &&
+          onStartUnitRapidRevision && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5">
+              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                <Shuffle className="mt-0.5 h-4 w-4 shrink-0 text-teal-700" />
+                <div className="min-w-0 text-xs leading-relaxed text-teal-950">
+                  <p className="font-bold">
+                    Repaso exprés de la Unidad {unit.unitNumber} (~10 conceptos
+                    clave por tema)
+                  </p>
+                  <p className="mt-0.5 text-teal-900/85">
+                    {unitRapidCount} conceptos repartidos entre todos los
+                    apartados de los {topics.length} temas con corrección
+                    inmediata y resumen guardado por tema y apartado (sin
+                    impacto en FSRS).
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {cachedUnitRevision && onOpenCachedUnitSummary && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCachedUnitSummary(cachedUnitRevision)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-50"
+                    title="Reabre el resumen guardado de tu último repaso exprés de unidad"
+                  >
+                    <span>
+                      Último resumen ({cachedUnitRevision.correct}/
+                      {cachedUnitRevision.total})
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={onStartUnitRapidRevision}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span>Repaso exprés ({unitRapidCount})</span>
+                </button>
+              </div>
+            </div>
+          )}
       </header>
 
       {/* 1. Portal Interactive Topics (Core) */}
