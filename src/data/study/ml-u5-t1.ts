@@ -202,7 +202,7 @@ export const ML_U5_T1: StudyTopic = {
       title:
         "Matriz de confusión (Confusion matrix) y métricas de clasificación",
       intuition:
-        "No existe una métrica universal para clasificación: debe definirse ANTES de comparar modelos y alinearse con el coste real de cada error. En medicina o fraude, dejar pasar un positivo real (Falso Negativo) suele costar mucho más que disparar una revisión extra (Falso Positivo).",
+        "No existe una métrica universal para clasificación: debe definirse ANTES de comparar modelos y alinearse con el coste real de cada error. En la matriz de confusión distinguimos cuatro casillas: Verdaderos Positivos (VP / TP · True Positives), Verdaderos Negativos (VN / TN · True Negatives), Falsos Positivos (FP · False Positives) y Falsos Negativos (FN · False Negatives). En medicina o fraude, dejar pasar un positivo real (FN) suele costar mucho más que disparar una revisión extra (FP).",
       diagramId: "confusion-matrix",
       keyConcepts: [
         {
@@ -218,16 +218,16 @@ export const ML_U5_T1: StudyTopic = {
             "Mira solo la 1ª columna (lo predicho como positivo): de todo lo que el modelo marcó como positivo, ¿cuánto lo era de verdad? Priorízala cuando cada falsa alarma (FP) genera un coste elevado.",
         },
         {
-          term: "Sensibilidad / Exhaustividad (Recall / TPR)",
+          term: "Sensibilidad / Exhaustividad (Recall / TPR · True Positive Rate)",
           formula: "Fila (+) → VP / (VP + FN)",
           detail:
             "Mira solo la 1ª fila (los positivos reales): de todos los positivos reales que existen, ¿cuántos detectó el modelo? Priorízala cuando omitir un positivo (FN) es crítico (cáncer, fraude).",
         },
         {
-          term: "Especificidad (Specificity / TNR)",
+          term: "Especificidad (Specificity / TNR · True Negative Rate)",
           formula: "Fila (−) → VN / (VN + FP)",
           detail:
-            "Mira solo la 2ª fila (los negativos reales): de todos los negativos reales, ¿cuántos descartó bien? Es el complemento de FPR = FP / (FP + VN) usado en la curva ROC.",
+            "Mira solo la 2ª fila (los negativos reales): de todos los negativos reales, ¿cuántos descartó bien? Es el complemento de la Tasa de Falsos Positivos (FPR · False Positive Rate = FP / (FP + VN) = 1 − TNR), usada en la curva ROC (Receiver Operating Characteristic).",
         },
         {
           term: "F1 Score y Balanced Accuracy",
@@ -263,9 +263,9 @@ export const ML_U5_T1: StudyTopic = {
         "La mayoría de clasificadores no devuelven directamente 'Sí/No', sino una puntuación o probabilidad entre 0 y 1 (por ejemplo, 0,73 de probabilidad de fraude). Para convertir esa probabilidad en una clase eliges un umbral de decisión (threshold), normalmente 0,50. Las curvas ROC y Precision-Recall te permiten ver cómo rinde el modelo a través de TODOS los umbrales posibles a la vez, sin casarte todavía con un único punto de corte.",
       keyConcepts: [
         {
-          term: "¿Qué es la curva ROC?",
+          term: "¿Qué es la curva ROC (Receiver Operating Characteristic)?",
           detail:
-            "Gráfico que enfrenta TPR (Recall) en el eje Y frente a FPR en el eje X conforme mueves el umbral desde 1,0 (nadie es positivo → esquina inferior izquierda) hasta 0,0 (todos son positivos → esquina superior derecha).",
+            "Gráfico que enfrenta TPR (True Positive Rate / Recall) en el eje Y frente a FPR (False Positive Rate) en el eje X conforme mueves el umbral desde 1,0 (nadie es positivo → esquina inferior izquierda) hasta 0,0 (todos son positivos → esquina superior derecha).",
         },
         {
           term: "¿Para qué sirve el AUC (Area Under the Curve)?",
@@ -278,7 +278,7 @@ export const ML_U5_T1: StudyTopic = {
             "Geométricamente se integra con la regla del trapecio (trapezoidal rule). Probabilísticamente: si coges al azar un positivo real y un negativo real, el AUC es la probabilidad de que el modelo puntúe más alto al positivo (contando los empates como 0,5).",
         },
         {
-          term: "Curva Precision-Recall (PR-AUC)",
+          term: "Curva Precision-Recall (PR-AUC · Precision-Recall Area Under the Curve)",
           detail:
             "Representa Precision (eje Y) frente a Recall (eje X). Como NO usa Verdaderos Negativos (VN), en datasets muy desbalanceados refleja mucho mejor si el modelo realmente acierta sobre la clase positiva rara.",
         },
@@ -328,36 +328,48 @@ export const ML_U5_T1: StudyTopic = {
         {
           term: "MAE (Mean Absolute Error)",
           detail:
-            "Error medio absoluto en las mismas unidades que la variable objetivo. Fácil de interpretar y menos sensible a outliers (penalización lineal).",
+            "Error medio absoluto en las mismas unidades que la variable objetivo (penalización lineal). Cuándo usarla: cuando hay valores atípicos (outliers) que no deben dominar la evaluación o cuando cada unidad de error cuesta lo mismo (p. ej. 10 min de retraso pesan el doble que 5 min).",
         },
         {
-          term: "MSE y RMSE",
+          term: "MSE (Mean Squared Error)",
+          detail:
+            "Promedia los errores al cuadrado, castigando fuerte desviaciones grandes pero dejando las unidades al cuadrado (p. ej. €²). Cuándo usarla: sobre todo internamente como función de pérdida al entrenar (es suave y diferenciable), rara vez para reportar resultados.",
+        },
+        {
+          term: "RMSE (Root Mean Squared Error)",
+          detail:
+            "Raíz cuadrada del MSE: recupera las unidades originales manteniendo la penalización fuerte a errores grandes. Cuándo usarla: opción por defecto más habitual en regresión (precios, demanda) cuando un error grande es mucho más grave que varios pequeños.",
+        },
+        {
+          term: "R² (Coeficiente de determinación / Coefficient of Determination)",
+          detail:
+            "Compara el modelo frente a un baseline trivial que siempre predice la media (no mide error absoluto y en Test puede ser negativo). Cuándo usarla: para comunicar cuánta variabilidad explica el modelo, siempre acompañada de RMSE o MAE para conocer la magnitud real del error.",
+        },
+        {
+          term: "Evaluación con desbalanceo y MCC (Matthews Correlation Coefficient)",
+          fullWidth: true,
           bullets: [
             {
-              label: "MSE",
-              text: "Eleva errores al cuadrado: castiga fuerte desviaciones grandes, pero queda en unidades al cuadrado (difícil de leer).",
+              label: "No existe una única métrica frente al desbalance",
+              text: "La elección depende de los datos y del objetivo: usa Precision, Recall o F1 si ya tienes un umbral y costes asimétricos (revisando siempre la matriz de confusión y las métricas por clase); Balanced Accuracy o MCC si buscas un resumen equilibrado de ambas clases; y PR-AUC para evaluar probabilidades sin fijar umbral sobre una clase positiva rara.",
             },
             {
-              label: "RMSE",
-              text: "Raíz cuadrada del MSE: recupera las unidades originales manteniendo la sensibilidad a outliers.",
+              label: "¿Qué es MCC (Matthews Correlation Coefficient)?",
+              text: "Correlación entre predicciones y etiquetas reales en el rango [−1, +1] que usa a la vez las cuatro casillas de la matriz (VP, VN, FP y FN): +1 es predicción perfecta, 0 equivale al azar o a predecir siempre la clase mayoritaria y −1 desacuerdo total. Solo logra valores altos cuando el modelo acierta bien en AMBAS clases.",
             },
           ],
         },
         {
-          term: "R² (Coeficiente de determinación)",
-          detail:
-            "Compara el modelo contra un baseline trivial que siempre predice la media. NO mide el error absoluto, NO es un porcentaje de aciertos y fuera de muestra puede ser negativo si el modelo es peor que predecir la media.",
-        },
-        {
-          term: "Evaluación con desbalanceo y SMOTE",
+          term: "¿Qué es SMOTE (Synthetic Minority Over-sampling Technique)?",
+          fullWidth: true,
           bullets: [
             {
-              label: "Métricas adecuadas",
-              text: "Precision, Recall, F1, Balanced Accuracy, coeficiente de correlación de Matthews (MCC) y PR-AUC, revisando además la matriz de confusión y métricas por clase.",
+              label: "Cómo funciona",
+              text: "Es una técnica de sobremuestreo (oversampling) que NO duplica filas existentes, sino que crea ejemplos sintéticos nuevos de la clase minoritaria interpolando a lo largo del segmento entre un punto minoritario y sus vecinos más cercanos (k-NN) de esa misma clase.",
             },
             {
-              label: "Regla de oro con remuestreo",
-              text: "Aplica oversampling o SMOTE SIEMPRE solo sobre Train dentro de cada fold.",
+              label: "Regla de oro (anti-leakage)",
+              text: "Aplica SMOTE o cualquier remuestreo SIEMPRE exclusivamente sobre el conjunto de Train dentro de cada fold (nunca sobre Val ni Test, y nunca antes de dividir los datos).",
             },
           ],
         },
@@ -366,7 +378,7 @@ export const ML_U5_T1: StudyTopic = {
         {
           title: "SMOTE antes del train/test split = contaminación grave",
           point:
-            "Si generas muestras sintéticas antes de dividir los folds, copias casi idénticas acaban a la vez en entrenamiento y validación, inflando falsamente las métricas.",
+            "Como SMOTE interpola entre vecinos reales de la clase minoritaria, aplicarlo antes de dividir hace que ejemplos sintéticos construidos a partir de puntos de Train acaben en Validation (y viceversa), inflando falsamente las métricas.",
         },
         {
           title: "R² negativo en Test",
@@ -462,23 +474,38 @@ export const ML_U5_T1: StudyTopic = {
     },
     {
       es: "Tasa de verdaderos positivos",
-      en: "TPR / Recall / Sensitivity",
+      en: "TPR (True Positive Rate) / Recall / Sensitivity",
       note: "VP / (VP + FN) · Fracción de positivos reales detectados (eje Y de ROC).",
     },
     {
+      es: "Especificidad",
+      en: "Specificity / TNR (True Negative Rate)",
+      note: "VN / (VN + FP) · Fracción de negativos reales bien descartados (= 1 − FPR).",
+    },
+    {
       es: "Tasa de falsos positivos",
-      en: "FPR",
-      note: "FP / (FP + VN) · Fracción de negativos reales con falsa alarma (eje X de ROC).",
+      en: "FPR (False Positive Rate)",
+      note: "FP / (FP + VN) · Fracción de negativos reales con falsa alarma (eje X de ROC; = 1 − Especificidad).",
     },
     {
       es: "Área bajo la curva ROC",
-      en: "ROC-AUC",
+      en: "ROC-AUC (Receiver Operating Characteristic · Area Under the Curve)",
       note: "Capacidad global de ordenar positivos por encima de negativos sin fijar umbral.",
     },
     {
       es: "Curva Precisión-Exhaustividad",
-      en: "Precision-Recall (PR-AUC)",
+      en: "PR-AUC (Precision-Recall Area Under the Curve)",
       note: "Evalúa Precision frente a Recall sin usar VN; preferible en desbalance extremo.",
+    },
+    {
+      es: "Coeficiente de correlación de Matthews",
+      en: "MCC (Matthews Correlation Coefficient)",
+      note: "Métrica en [−1, +1] que usa VP, VN, FP y FN; exige rendir bien en ambas clases bajo desbalanceo.",
+    },
+    {
+      es: "Sobremuestreo sintético minoritario",
+      en: "SMOTE (Synthetic Minority Over-sampling Technique)",
+      note: "Genera ejemplos sintéticos interpolando vecinos cercanos (k-NN) de la clase minoritaria; aplicar solo en Train dentro de cada fold.",
     },
   ],
   cards: [

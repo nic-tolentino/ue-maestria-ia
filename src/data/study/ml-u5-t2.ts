@@ -8,7 +8,7 @@ export const ML_U5_T2: StudyTopic = {
   topicNumber: 2,
   title: "Optimización de hiperparámetros",
   subtitle:
-    "Parámetros vs. hiperparámetros, espacio de búsqueda y escalas, Grid vs. Random Search, optimización bayesiana, métodos alternativos y Nested CV.",
+    "Parámetros vs. hiperparámetros, espacio de búsqueda y escalas, Grid vs. Random Search, optimización bayesiana, métodos alternativos y Nested Cross-Validation.",
   sourcePdf: "VAL_PGIA02_UA5_T02.pdf",
   canvasUrl:
     "https://campus.europaeducationgroup.es/courses/173855/modules/items/4568072",
@@ -54,11 +54,11 @@ export const ML_U5_T2: StudyTopic = {
               text: "Número de árboles, profundidad y número de variables consideradas en cada división afectan a estabilidad y coste.",
             },
             {
-              label: "SVM",
-              text: "C controla la penalización de errores, kernel elige la proyección y gamma determina el alcance de influencia en kernels RBF.",
+              label: "SVM (Support Vector Machine)",
+              text: "C controla la penalización de errores, kernel elige la proyección y gamma determina el alcance de influencia en kernels RBF (Radial Basis Function).",
             },
             {
-              label: "KNN",
+              label: "KNN (k-Nearest Neighbors)",
               text: "Número de vecinos (pocos vecinos → fronteras muy sensibles/overfitting; muchos → suaviza y puede ocultar patrones) y métrica de distancia.",
             },
             {
@@ -121,7 +121,7 @@ export const ML_U5_T2: StudyTopic = {
             },
             {
               label: "Condicionales",
-              text: "Solo tienen sentido cuando se cumple otra decisión: por ejemplo, degree únicamente cuando kernel = poly (nota: muchos ejemplos introductorios citan gamma con kernel = rbf, aunque en scikit-learn SVC también usa gamma en poly y sigmoid).",
+              text: "Solo tienen sentido cuando se cumple otra decisión: por ejemplo, degree únicamente cuando kernel = poly (nota: muchos ejemplos introductorios citan gamma con kernel = rbf, aunque en scikit-learn SVC —Support Vector Classifier— también usa gamma en poly y sigmoid).",
             },
           ],
         },
@@ -199,7 +199,7 @@ export const ML_U5_T2: StudyTopic = {
             },
             {
               label: "Ejemplo práctico",
-              formula: "(3 profundidades × 2 lr × 2 estimadores) × 5 folds = 60 entrenamientos",
+              formula: "(3 profundidades × 2 learning rates × 2 estimadores) × 5 folds = 60 entrenamientos",
             },
           ],
           annotations: [
@@ -310,7 +310,7 @@ export const ML_U5_T2: StudyTopic = {
       number: "6",
       title: "Nested Cross-Validation, presupuesto y buenas prácticas",
       intuition:
-        "Si eliges el mejor hiperparámetro con una única validación cruzada y reportas esa misma puntuación como resultado final, introduces sesgo optimista de selección. Nested CV resuelve esto con dos bucles, y un presupuesto claro evita gastar cómputo persiguiendo mejoras marginales.",
+        "Si eliges el mejor hiperparámetro con una única validación cruzada y reportas esa misma puntuación como resultado final, introduces sesgo optimista de selección. Nested Cross-Validation (Nested CV) resuelve esto con dos bucles, y un presupuesto claro evita gastar cómputo persiguiendo mejoras marginales.",
       diagramId: "nested-cv",
       keyConcepts: [
         {

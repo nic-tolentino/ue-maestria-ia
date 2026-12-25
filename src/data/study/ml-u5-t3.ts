@@ -128,7 +128,7 @@ export const ML_U5_T3: StudyTopic = {
             },
             {
               label: "Pruebas de modelo",
-              text: "Evalúan propiedades estadísticas: rendimiento mínimo, estabilidad entre particiones y ausencia de predicciones inválidas (NaN o fuera de rango).",
+              text: "Evalúan propiedades estadísticas: rendimiento mínimo, estabilidad entre particiones y ausencia de predicciones inválidas (NaN · Not a Number, o valores fuera de rango).",
             },
             {
               label: "Pruebas de integración",
@@ -198,7 +198,7 @@ export const ML_U5_T3: StudyTopic = {
       title:
         "Orquestación de workflows (DAG), reintentos y reentrenamiento automático",
       intuition:
-        "No hay que confundir pipeline con orquestador: el pipeline define la lógica de Machine Learning, mientras que el orquestador coordina cuándo y cómo se ejecutan las tareas, sus dependencias en un grafo acíclico dirigido (DAG), la planificación, los reintentos, los timeouts y las alertas.",
+        "No hay que confundir pipeline con orquestador: el pipeline define la lógica de Machine Learning, mientras que el orquestador coordina cuándo y cómo se ejecutan las tareas, sus dependencias en un grafo acíclico dirigido (DAG · Directed Acyclic Graph), la planificación, los reintentos, los timeouts y las alertas.",
       diagramId: "dag-orchestration-interactive",
       keyConcepts: [
         {

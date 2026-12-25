@@ -19,6 +19,7 @@ Seguir fielmente la jerarquía oficial de UE Valencia / Canvas:
 
 - **Español natural primero**, con el término técnico en inglés entre paréntesis **solo cuando difiere del español** — ej.: *sobreajuste (overfitting)*, *fuga de datos (data leakage)*, *umbral de decisión (decision threshold)*.
   - No duplicar cuando el curso ya usa el anglicismo tal cual (*Dropout*, *Backpropagation*, *Stratified K-Fold*, *Transformer*).
+- **Desplegar siglas técnicas en su primera mención:** toda sigla de ML, estadística o MLOps debe aparecer con su significado completo en la primera aparición dentro de cada tema (y en el glosario si se incluye) — ej.: *MSE (Mean Squared Error)*, *RMSE (Root Mean Squared Error)*, *SMOTE (Synthetic Minority Over-sampling Technique)*, *MCC (Matthews Correlation Coefficient)*, *ROC (Receiver Operating Characteristic)*, *DAG (Directed Acyclic Graph)*. Si el PDF oficial solo cita una sigla o técnica sin definirla (como SMOTE o MCC), explicar brevemente qué hace para que el resumen sea 100 % autosuficiente.
 - **Sin menciones a límites de tiempo:** nunca hay cronómetro ni presión temporal en la práctica; no escribir "(sin límite de tiempo)" ni referencias a relojes.
 - **Voz editorial limpia:** sin etiquetas internas de desarrollo (*Paso 1 / Paso 2*) ni referencias meta al formato de la plataforma.
 
