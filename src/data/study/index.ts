@@ -1,7 +1,8 @@
 import type { StudyCourseOutline, StudyTopic } from "@/types/study";
 import { ML_U5_T1 } from "./ml-u5-t1";
+import { ML_U5_T2 } from "./ml-u5-t2";
 
-export const STUDY_TOPICS: StudyTopic[] = [ML_U5_T1];
+export const STUDY_TOPICS: StudyTopic[] = [ML_U5_T1, ML_U5_T2];
 
 /**
  * 1st Semester Course -> Unit outlines matching Canvas / UE Valencia structure.

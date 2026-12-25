@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
@@ -19,8 +20,13 @@ import {
   type StudyProgressStore,
 } from "@/lib/study-srs";
 import type {
+  CardDifficultyStats,
+  CardStatsMap,
+} from "@/lib/study-stats-store";
+import type {
   StudyCard,
   StudyMatchCard,
+  StudyMcqCard,
   StudyMultiSelectCard,
   StudyTopic,
 } from "@/types/study";
@@ -35,6 +41,7 @@ export interface PracticeQueueItem {
 interface TopicPracticeModalProps {
   items: PracticeQueueItem[];
   store: StudyProgressStore;
+  cardStats: CardStatsMap;
   mode: "topic" | "daily";
   title: string;
   onGradeCard: (cardId: string, grade: StudyGrade) => void;
@@ -43,41 +50,357 @@ interface TopicPracticeModalProps {
   onClose: () => void;
 }
 
-type FilterMode = "all" | "mcq" | "scenario" | "multi" | "match";
-
-function shuffleIndices(length: number): number[] {
-  const arr = Array.from({ length }, (_, i) => i);
+/** Unbiased Fisher-Yates shuffle returning a new array. */
+function shuffleArray<T>(source: readonly T[]): T[] {
+  const arr = [...source];
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  if (length > 1 && arr.every((v, idx) => v === idx)) {
+  return arr;
+}
+
+/** Shuffle index permutation [0..length-1]; optionally avoid exact match to another order. */
+function shuffleOrder(length: number, avoidSameAs?: number[]): number[] {
+  const arr = shuffleArray(Array.from({ length }, (_, i) => i));
+  if (
+    length > 1 &&
+    avoidSameAs &&
+    arr.every((v, idx) => v === avoidSameAs[idx])
+  ) {
     [arr[0], arr[1]] = [arr[1], arr[0]];
   }
   return arr;
 }
 
 /* -------------------------------------------------------------------------- */
-/* Multi-Select Runner                                                        */
+/* Community Difficulty Distribution Bar (shown after answering)              */
+/* -------------------------------------------------------------------------- */
+
+function CardStatsDistribution({
+  stats,
+}: {
+  stats?: CardDifficultyStats;
+}) {
+  const total = stats?.total ?? 0;
+
+  if (total === 0) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-[11px] text-slate-500">
+        <BarChart3 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <span>
+          Aún no hay suficientes respuestas de la clase para esta pregunta — tu
+          valoración será la primera.
+        </span>
+      </div>
+    );
+  }
+
+  const pct = (n: number) => Math.round((n / total) * 100);
+  const wrongPct = pct(stats!.wrong);
+  const hardPct = pct(stats!.hard);
+  const goodPct = pct(stats!.good);
+  const easyPct = pct(stats!.easy);
+
+  const segments = [
+    {
+      key: "wrong",
+      label: "Fallo",
+      count: stats!.wrong,
+      pct: wrongPct,
+      bar: "bg-rose-500",
+      dot: "bg-rose-500",
+      text: "text-rose-800",
+    },
+    {
+      key: "hard",
+      label: "Difícil",
+      count: stats!.hard,
+      pct: hardPct,
+      bar: "bg-amber-400",
+      dot: "bg-amber-500",
+      text: "text-amber-900",
+    },
+    {
+      key: "good",
+      label: "Bien",
+      count: stats!.good,
+      pct: goodPct,
+      bar: "bg-emerald-500",
+      dot: "bg-emerald-500",
+      text: "text-emerald-800",
+    },
+    {
+      key: "easy",
+      label: "Fácil",
+      count: stats!.easy,
+      pct: easyPct,
+      bar: "bg-sky-500",
+      dot: "bg-sky-500",
+      text: "text-sky-800",
+    },
+  ];
+
+  const toughRate = Math.round(((stats!.wrong + stats!.hard) / total) * 100);
+
+  return (
+    <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
+          <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
+          <span>
+            Distribución de la clase ({total}{" "}
+            {total === 1 ? "respuesta" : "respuestas"})
+          </span>
+        </span>
+        {total >= 3 && toughRate >= 50 && (
+          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+            Pregunta exigente ({toughRate}% fallo/difícil)
+          </span>
+        )}
+      </div>
+
+      {/* Stacked bar */}
+      <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+        {segments.map((seg) =>
+          seg.count > 0 ? (
+            <div
+              key={seg.key}
+              className={`${seg.bar} transition-all duration-300`}
+              style={{ width: `${(seg.count / total) * 100}%` }}
+              title={`${seg.label}: ${seg.count} (${seg.pct}%)`}
+            />
+          ) : null,
+        )}
+      </div>
+
+      {/* Breakdown legend */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[11px]">
+        {segments.map((seg) => (
+          <span
+            key={seg.key}
+            className={`inline-flex items-center gap-1 font-medium ${seg.text}`}
+          >
+            <span className={`h-2 w-2 rounded-full ${seg.dot}`} />
+            <span>
+              {seg.label}: <strong className="font-mono">{seg.pct}%</strong>
+              <span className="text-slate-400"> ({seg.count})</span>
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Single-Choice MCQ Runner (shuffles options on every render/mount)          */
+/* -------------------------------------------------------------------------- */
+
+function McqRunner({
+  card,
+  intervals,
+  stats,
+  onAutoMiss,
+  onCommitGrade,
+  onAdvanceAfterMiss,
+  onOpenTheory,
+  onAnswered,
+  isLast,
+}: {
+  card: StudyMcqCard;
+  intervals: Record<StudyGrade, string>;
+  stats?: CardDifficultyStats;
+  onAutoMiss: () => void;
+  onCommitGrade: (grade: StudyGrade) => void;
+  onAdvanceAfterMiss: () => void;
+  onOpenTheory: () => void;
+  onAnswered: () => void;
+  isLast: boolean;
+}) {
+  const [optionOrder] = useState<number[]>(() =>
+    shuffleOrder(card.options.length),
+  );
+  const [selectedOrigIdx, setSelectedOrigIdx] = useState<number | null>(null);
+
+  const answered = selectedOrigIdx !== null;
+  const isCorrectSelection = selectedOrigIdx === card.correctIndex;
+
+  const handlePick = (origIdx: number) => {
+    if (answered) return;
+    setSelectedOrigIdx(origIdx);
+    onAnswered();
+    if (origIdx !== card.correctIndex) {
+      onAutoMiss();
+    }
+  };
+
+  return (
+    <div className="mt-5 space-y-2.5">
+      {optionOrder.map((origIdx, displayIdx) => {
+        const opt = card.options[origIdx];
+        const isSelected = selectedOrigIdx === origIdx;
+        const isCorrect = origIdx === card.correctIndex;
+
+        let btnStyle =
+          "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50";
+        if (answered) {
+          if (isCorrect) {
+            btnStyle =
+              "border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold";
+          } else if (isSelected && !isCorrect) {
+            btnStyle = "border-rose-400 bg-rose-50 text-rose-950";
+          } else {
+            btnStyle = "border-slate-200 bg-slate-50/50 text-slate-400";
+          }
+        }
+
+        const letter = String.fromCharCode(65 + displayIdx);
+        const rationale = card.optionRationales?.[origIdx];
+
+        return (
+          <button
+            key={origIdx}
+            type="button"
+            disabled={answered}
+            onClick={() => handlePick(origIdx)}
+            className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${btnStyle}`}
+          >
+            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-current/20 text-xs font-bold">
+              {letter}
+            </span>
+            <span className="flex-1 leading-relaxed">
+              <span className="block">{opt}</span>
+              {answered && rationale && (
+                <span
+                  className={`mt-1.5 block text-xs font-normal leading-relaxed ${
+                    isCorrect
+                      ? "text-emerald-800"
+                      : isSelected
+                        ? "text-rose-800"
+                        : "text-slate-500"
+                  }`}
+                >
+                  {rationale}
+                </span>
+              )}
+            </span>
+            {answered && isCorrect && (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            )}
+            {answered && isSelected && !isCorrect && (
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            )}
+          </button>
+        );
+      })}
+
+      {answered && (
+        <div className="mt-4 space-y-3">
+          <div
+            className={`rounded-xl border p-4 text-sm leading-relaxed ${
+              isCorrectSelection
+                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                : "border-rose-200 bg-rose-50/70 text-rose-950"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-bold">
+                {isCorrectSelection
+                  ? "¡Correcto! ¿Qué tan fácil te resultó recordarlo?"
+                  : "Incorrecto — programada de nuevo para mañana (1 día):"}
+              </p>
+              <button
+                type="button"
+                onClick={onOpenTheory}
+                className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Ver teoría</span>
+              </button>
+            </div>
+            <p className="mt-1.5 text-xs leading-relaxed sm:text-sm">
+              {card.explanation}
+            </p>
+          </div>
+
+          <CardStatsDistribution stats={stats} />
+
+          {isCorrectSelection ? (
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => onCommitGrade(2)}
+                className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
+              >
+                <div className="text-xs font-bold text-amber-900">Difícil</div>
+                <div className="text-[10px] text-amber-700">{intervals[2]}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onCommitGrade(3)}
+                className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
+              >
+                <div className="text-xs font-bold">Bien</div>
+                <div className="text-[10px] text-emerald-100">
+                  {intervals[3]}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onCommitGrade(4)}
+                className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
+              >
+                <div className="text-xs font-bold text-sky-900">Fácil</div>
+                <div className="text-[10px] text-sky-700">{intervals[4]}</div>
+              </button>
+            </div>
+          ) : (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={onAdvanceAfterMiss}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+              >
+                <span>{isLast ? "Ver resultado" : "Siguiente tarjeta"}</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Multi-Select Runner (shuffles options on every mount)                      */
 /* -------------------------------------------------------------------------- */
 
 function MultiSelectRunner({
   card,
   intervals,
+  stats,
   onAutoMiss,
   onCommitGrade,
   onAdvanceAfterMiss,
   onOpenTheory,
+  onAnswered,
   isLast,
 }: {
   card: StudyMultiSelectCard;
   intervals: Record<StudyGrade, string>;
+  stats?: CardDifficultyStats;
   onAutoMiss: () => void;
   onCommitGrade: (grade: StudyGrade) => void;
   onAdvanceAfterMiss: () => void;
   onOpenTheory: () => void;
+  onAnswered: () => void;
   isLast: boolean;
 }) {
+  const [optionOrder] = useState<number[]>(() =>
+    shuffleOrder(card.options.length),
+  );
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
 
@@ -86,12 +409,12 @@ function MultiSelectRunner({
     [card.correctIndices],
   );
 
-  const toggle = (idx: number) => {
+  const toggle = (origIdx: number) => {
     if (submitted) return;
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(idx)) next.delete(idx);
-      else next.add(idx);
+      if (next.has(origIdx)) next.delete(origIdx);
+      else next.add(origIdx);
       return next;
     });
   };
@@ -104,6 +427,7 @@ function MultiSelectRunner({
   const handleSubmit = () => {
     if (submitted || selected.size === 0) return;
     setSubmitted(true);
+    onAnswered();
     const exact =
       selected.size === correctSet.size &&
       Array.from(correctSet).every((i) => selected.has(i));
@@ -125,9 +449,10 @@ function MultiSelectRunner({
       </div>
 
       <div className="space-y-2">
-        {card.options.map((opt, idx) => {
-          const isPicked = selected.has(idx);
-          const isCorrect = correctSet.has(idx);
+        {optionOrder.map((origIdx) => {
+          const opt = card.options[origIdx];
+          const isPicked = selected.has(origIdx);
+          const isCorrect = correctSet.has(origIdx);
 
           let style =
             "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50";
@@ -154,14 +479,14 @@ function MultiSelectRunner({
             }
           }
 
-          const rationale = card.optionRationales?.[idx];
+          const rationale = card.optionRationales?.[origIdx];
 
           return (
             <button
-              key={idx}
+              key={origIdx}
               type="button"
               disabled={submitted}
-              onClick={() => toggle(idx)}
+              onClick={() => toggle(origIdx)}
               className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${style}`}
             >
               <span
@@ -243,6 +568,8 @@ function MultiSelectRunner({
             </p>
           </div>
 
+          <CardStatsDistribution stats={stats} />
+
           {isExactMatch ? (
             <div className="grid grid-cols-3 gap-2">
               <button
@@ -291,23 +618,29 @@ function MultiSelectRunner({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Match Card Runner                                                          */
+/* Match Card Runner (shuffles both left and right columns independently)     */
 /* -------------------------------------------------------------------------- */
 
 function MatchCardRunner({
   card,
   intervals,
+  stats,
   onCommitGrade,
   onOpenTheory,
+  onAnswered,
 }: {
   card: StudyMatchCard;
   intervals: Record<StudyGrade, string>;
+  stats?: CardDifficultyStats;
   onCommitGrade: (grade: StudyGrade) => void;
   onOpenTheory: () => void;
+  onAnswered: () => void;
 }) {
-  const [rightOrder] = useState<number[]>(() =>
-    shuffleIndices(card.pairs.length),
-  );
+  const [columnOrders] = useState<{ left: number[]; right: number[] }>(() => {
+    const left = shuffleOrder(card.pairs.length);
+    const right = shuffleOrder(card.pairs.length, left);
+    return { left, right };
+  });
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [selectedRight, setSelectedRight] = useState<number | null>(null);
   const [matched, setMatched] = useState<Set<number>>(() => new Set());
@@ -317,11 +650,14 @@ function MatchCardRunner({
   } | null>(null);
   const [mistakes, setMistakes] = useState<number>(0);
 
-  const attemptPair = (leftIdx: number, rightOrigIdx: number) => {
-    if (leftIdx === rightOrigIdx) {
+  const attemptPair = (leftOrigIdx: number, rightOrigIdx: number) => {
+    if (leftOrigIdx === rightOrigIdx) {
       setMatched((prev) => {
         const next = new Set(prev);
-        next.add(leftIdx);
+        next.add(leftOrigIdx);
+        if (next.size === card.pairs.length) {
+          onAnswered();
+        }
         return next;
       });
       setSelectedLeft(null);
@@ -329,7 +665,7 @@ function MatchCardRunner({
       setWrongPair(null);
     } else {
       setMistakes((m) => m + 1);
-      setWrongPair({ left: leftIdx, right: rightOrigIdx });
+      setWrongPair({ left: leftOrigIdx, right: rightOrigIdx });
       setTimeout(() => {
         setWrongPair(null);
         setSelectedLeft(null);
@@ -338,12 +674,12 @@ function MatchCardRunner({
     }
   };
 
-  const handleClickLeft = (leftIdx: number) => {
-    if (matched.has(leftIdx) || wrongPair) return;
+  const handleClickLeft = (origIdx: number) => {
+    if (matched.has(origIdx) || wrongPair) return;
     if (selectedRight !== null) {
-      attemptPair(leftIdx, selectedRight);
+      attemptPair(origIdx, selectedRight);
     } else {
-      setSelectedLeft((cur) => (cur === leftIdx ? null : leftIdx));
+      setSelectedLeft((cur) => (cur === origIdx ? null : origIdx));
     }
   };
 
@@ -378,10 +714,11 @@ function MatchCardRunner({
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
             Término
           </p>
-          {card.pairs.map((p, idx) => {
-            const isMatched = matched.has(idx);
-            const isSelected = selectedLeft === idx;
-            const isWrong = wrongPair?.left === idx;
+          {columnOrders.left.map((origIdx) => {
+            const p = card.pairs[origIdx];
+            const isMatched = matched.has(origIdx);
+            const isSelected = selectedLeft === origIdx;
+            const isWrong = wrongPair?.left === origIdx;
 
             let cls =
               "border-slate-200 bg-white text-slate-900 hover:border-slate-300 hover:bg-slate-50";
@@ -400,7 +737,7 @@ function MatchCardRunner({
                 key={p.term}
                 type="button"
                 disabled={isMatched}
-                onClick={() => handleClickLeft(idx)}
+                onClick={() => handleClickLeft(origIdx)}
                 className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition sm:text-sm ${cls}`}
               >
                 <span>{p.term}</span>
@@ -416,7 +753,7 @@ function MatchCardRunner({
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
             Descripción / Idea clave
           </p>
-          {rightOrder.map((origIdx) => {
+          {columnOrders.right.map((origIdx) => {
             const p = card.pairs[origIdx];
             const isMatched = matched.has(origIdx);
             const isSelected = selectedRight === origIdx;
@@ -482,6 +819,8 @@ function MatchCardRunner({
             </p>
           </div>
 
+          <CardStatsDistribution stats={stats} />
+
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(
               [
@@ -541,6 +880,7 @@ function MatchCardRunner({
 export function TopicPracticeModal({
   items,
   store,
+  cardStats,
   mode,
   title,
   onGradeCard,
@@ -548,10 +888,12 @@ export function TopicPracticeModal({
   onReportIssue,
   onClose,
 }: TopicPracticeModalProps) {
-  const [sessionItems, setSessionItems] = useState<PracticeQueueItem[]>(items);
-  const [filter, setFilter] = useState<FilterMode>("all");
+  const [deck, setDeck] = useState<PracticeQueueItem[]>(() =>
+    shuffleArray(items),
+  );
+  const [runNonce, setRunNonce] = useState(0);
   const [index, setIndex] = useState(0);
-  const [selectedOption, setSelectedOption] = useState<number | null>(null);
+  const [answeredCurrent, setAnsweredCurrent] = useState(false);
   const [results, setResults] = useState<Record<string, StudyGrade>>({});
   const [finished, setFinished] = useState(false);
 
@@ -569,18 +911,6 @@ export function TopicPracticeModal({
     };
   }, [onClose]);
 
-  const deck = useMemo(() => {
-    if (filter === "all") return sessionItems;
-    if (filter === "scenario") {
-      return sessionItems.filter(
-        (i) =>
-          (i.card.type === "mcq" || i.card.type === "multi") &&
-          i.card.isScenario,
-      );
-    }
-    return sessionItems.filter((item) => item.card.type === filter);
-  }, [sessionItems, filter]);
-
   const currentItem = deck[index];
   const currentCard = currentItem?.card;
 
@@ -589,18 +919,11 @@ export function TopicPracticeModal({
     return previewCardIntervals(store, currentCard.id);
   }, [store, currentCard]);
 
-  const handleChangeFilter = (next: FilterMode) => {
-    setFilter(next);
-    setIndex(0);
-    setSelectedOption(null);
-    setResults({});
-    setFinished(false);
-  };
-
   const handleRestart = () => {
-    setSessionItems(items);
+    setDeck(shuffleArray(items));
+    setRunNonce((n) => n + 1);
     setIndex(0);
-    setSelectedOption(null);
+    setAnsweredCurrent(false);
     setResults({});
     setFinished(false);
   };
@@ -610,19 +933,7 @@ export function TopicPracticeModal({
       setFinished(true);
     } else {
       setIndex((i) => i + 1);
-      setSelectedOption(null);
-    }
-  };
-
-  const handleSelectMcq = (optIdx: number) => {
-    if (!currentCard || currentCard.type !== "mcq" || selectedOption !== null) {
-      return;
-    }
-    setSelectedOption(optIdx);
-    const isCorrect = optIdx === currentCard.correctIndex;
-    if (!isCorrect) {
-      onGradeCard(currentCard.id, 1);
-      setResults((prev) => ({ ...prev, [currentCard.id]: 1 }));
+      setAnsweredCurrent(false);
     }
   };
 
@@ -639,33 +950,6 @@ export function TopicPracticeModal({
     advance();
   };
 
-  const counts = {
-    all: sessionItems.length,
-    mcq: sessionItems.filter((i) => i.card.type === "mcq").length,
-    scenario: sessionItems.filter(
-      (i) =>
-        (i.card.type === "mcq" || i.card.type === "multi") && i.card.isScenario,
-    ).length,
-    multi: sessionItems.filter((i) => i.card.type === "multi").length,
-    match: sessionItems.filter((i) => i.card.type === "match").length,
-  };
-
-  const filterButtons: Array<{ key: FilterMode; label: string }> = [
-    { key: "all", label: `Todas (${counts.all})` },
-    ...(counts.mcq > 0
-      ? [{ key: "mcq" as const, label: `Opción única (${counts.mcq})` }]
-      : []),
-    ...(counts.multi > 0
-      ? [{ key: "multi" as const, label: `Selección múltiple (${counts.multi})` }]
-      : []),
-    ...(counts.scenario > 0
-      ? [{ key: "scenario" as const, label: `Casos (${counts.scenario})` }]
-      : []),
-    ...(counts.match > 0
-      ? [{ key: "match" as const, label: `Emparejar (${counts.match})` }]
-      : []),
-  ];
-
   const passedCount = Object.values(results).filter((g) => g >= 2).length;
   const missedItems = deck.filter((item) => results[item.card.id] === 1);
   const progressPct =
@@ -673,7 +957,7 @@ export function TopicPracticeModal({
       ? 100
       : finished
         ? 100
-        : Math.round(((index + (selectedOption !== null ? 1 : 0)) / deck.length) * 100);
+        : Math.round(((index + (answeredCurrent ? 1 : 0)) / deck.length) * 100);
 
   return (
     <div
@@ -721,26 +1005,6 @@ export function TopicPracticeModal({
       {/* Scrollable Centered Question Stage */}
       <div className="flex-1 overflow-y-auto px-3 py-4 sm:px-6 sm:py-8">
         <div className="mx-auto max-w-3xl space-y-4">
-          {/* Format Filter Pills (when multiple formats exist in topic mode) */}
-          {mode === "topic" && filterButtons.length > 2 && !finished && (
-            <div className="flex flex-wrap gap-1.5">
-              {filterButtons.map(({ key, label }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => handleChangeFilter(key)}
-                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    filter === key
-                      ? "border-slate-900 bg-slate-900 text-white"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-
           {/* Finished Screen */}
           {finished || deck.length === 0 ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
@@ -880,169 +1144,36 @@ export function TopicPracticeModal({
 
               {/* Single-Choice MCQ */}
               {currentCard.type === "mcq" && (
-                <div className="mt-5 space-y-2.5">
-                  {currentCard.options.map((opt, idx) => {
-                    const answered = selectedOption !== null;
-                    const isSelected = selectedOption === idx;
-                    const isCorrect = idx === currentCard.correctIndex;
-
-                    let btnStyle =
-                      "border-slate-200 bg-white text-slate-800 hover:border-slate-300 hover:bg-slate-50";
-                    if (answered) {
-                      if (isCorrect) {
-                        btnStyle =
-                          "border-emerald-400 bg-emerald-50 text-emerald-950 font-semibold";
-                      } else if (isSelected && !isCorrect) {
-                        btnStyle = "border-rose-400 bg-rose-50 text-rose-950";
-                      } else {
-                        btnStyle =
-                          "border-slate-200 bg-slate-50/50 text-slate-400";
-                      }
-                    }
-
-                    const letter = String.fromCharCode(65 + idx);
-                    const rationale = currentCard.optionRationales?.[idx];
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        disabled={answered}
-                        onClick={() => handleSelectMcq(idx)}
-                        className={`flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition ${btnStyle}`}
-                      >
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-current/20 text-xs font-bold">
-                          {letter}
-                        </span>
-                        <span className="flex-1 leading-relaxed">
-                          <span className="block">{opt}</span>
-                          {answered && rationale && (
-                            <span
-                              className={`mt-1.5 block text-xs font-normal leading-relaxed ${
-                                isCorrect
-                                  ? "text-emerald-800"
-                                  : isSelected
-                                    ? "text-rose-800"
-                                    : "text-slate-500"
-                              }`}
-                            >
-                              {rationale}
-                            </span>
-                          )}
-                        </span>
-                        {answered && isCorrect && (
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                        )}
-                        {answered && isSelected && !isCorrect && (
-                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-                        )}
-                      </button>
-                    );
-                  })}
-
-                  {selectedOption !== null && (
-                    <div className="mt-4 space-y-3">
-                      <div
-                        className={`rounded-xl border p-4 text-sm leading-relaxed ${
-                          selectedOption === currentCard.correctIndex
-                            ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                            : "border-rose-200 bg-rose-50/70 text-rose-950"
-                        }`}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-bold">
-                            {selectedOption === currentCard.correctIndex
-                              ? "¡Correcto! ¿Qué tan fácil te resultó recordarlo?"
-                              : "Incorrecto — programada de nuevo para mañana (1 día):"}
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onJumpToSection(
-                                currentItem.topic,
-                                currentCard.sectionId,
-                              )
-                            }
-                            className="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 opacity-80 hover:opacity-100"
-                          >
-                            <BookOpen className="h-3.5 w-3.5" />
-                            <span>Ver teoría</span>
-                          </button>
-                        </div>
-                        <p className="mt-1.5 text-xs leading-relaxed sm:text-sm">
-                          {currentCard.explanation}
-                        </p>
-                      </div>
-
-                      {selectedOption === currentCard.correctIndex ? (
-                        <div className="grid grid-cols-3 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleCommitGrade(2)}
-                            className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
-                          >
-                            <div className="text-xs font-bold text-amber-900">
-                              Difícil
-                            </div>
-                            <div className="text-[10px] text-amber-700">
-                              {intervals[2]}
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCommitGrade(3)}
-                            className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
-                          >
-                            <div className="text-xs font-bold">Bien</div>
-                            <div className="text-[10px] text-emerald-100">
-                              {intervals[3]}
-                            </div>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCommitGrade(4)}
-                            className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
-                          >
-                            <div className="text-xs font-bold text-sky-900">
-                              Fácil
-                            </div>
-                            <div className="text-[10px] text-sky-700">
-                              {intervals[4]}
-                            </div>
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="flex justify-end">
-                          <button
-                            type="button"
-                            onClick={advance}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
-                          >
-                            <span>
-                              {index + 1 >= deck.length
-                                ? "Ver resultado"
-                                : "Siguiente tarjeta"}
-                            </span>
-                            <ChevronRight className="h-4 w-4" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Multi-Select Card */}
-              {currentCard.type === "multi" && (
-                <MultiSelectRunner
-                  key={currentCard.id}
+                <McqRunner
+                  key={`${currentCard.id}-${runNonce}`}
                   card={currentCard}
                   intervals={intervals}
+                  stats={cardStats[currentCard.id]}
                   onAutoMiss={handleAutoMiss}
                   onCommitGrade={handleCommitGrade}
                   onAdvanceAfterMiss={advance}
                   onOpenTheory={() =>
                     onJumpToSection(currentItem.topic, currentCard.sectionId)
                   }
+                  onAnswered={() => setAnsweredCurrent(true)}
+                  isLast={index + 1 >= deck.length}
+                />
+              )}
+
+              {/* Multi-Select Card */}
+              {currentCard.type === "multi" && (
+                <MultiSelectRunner
+                  key={`${currentCard.id}-${runNonce}`}
+                  card={currentCard}
+                  intervals={intervals}
+                  stats={cardStats[currentCard.id]}
+                  onAutoMiss={handleAutoMiss}
+                  onCommitGrade={handleCommitGrade}
+                  onAdvanceAfterMiss={advance}
+                  onOpenTheory={() =>
+                    onJumpToSection(currentItem.topic, currentCard.sectionId)
+                  }
+                  onAnswered={() => setAnsweredCurrent(true)}
                   isLast={index + 1 >= deck.length}
                 />
               )}
@@ -1050,13 +1181,15 @@ export function TopicPracticeModal({
               {/* Match Card */}
               {currentCard.type === "match" && (
                 <MatchCardRunner
-                  key={currentCard.id}
+                  key={`${currentCard.id}-${runNonce}`}
                   card={currentCard}
                   intervals={intervals}
+                  stats={cardStats[currentCard.id]}
                   onCommitGrade={handleCommitGrade}
                   onOpenTheory={() =>
                     onJumpToSection(currentItem.topic, currentCard.sectionId)
                   }
+                  onAnswered={() => setAnsweredCurrent(true)}
                 />
               )}
             </div>

@@ -44,7 +44,8 @@ import {
   performDeviceSync,
   type SyncConfig,
 } from "@/lib/sync-client";
-import type { StudyTopic } from "@/types/study";
+import type { CardStatsMap } from "@/lib/study-stats-store";
+import type { StudyCard, StudyTopic } from "@/types/study";
 import { FsrsInfoModal } from "./FsrsInfoModal";
 import { ReportIssueModal, type ReportTarget } from "./ReportIssueModal";
 import { StudyDashboard } from "./StudyDashboard";
@@ -99,7 +100,12 @@ export function StudyShell({
   const [showFsrsInfo, setShowFsrsInfo] = useState<boolean>(false);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [cardStats, setCardStats] = useState<CardStatsMap>({});
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastAutoPullRef = useRef<number>(0);
+  const pendingStoreRef = useRef<StudyProgressStore | null>(null);
+  const storeRef = useRef<StudyProgressStore>(store);
+  storeRef.current = store;
 
   const [mainView, setMainView] = useState<MainView>(
     initialTopic ? "topic" : "dashboard",
@@ -128,6 +134,18 @@ export function StudyShell({
 
     const savedSync = loadSyncConfig();
     setSyncConfig(savedSync);
+
+    // Fetch anonymous community difficulty stats in the background
+    fetch("/api/study/card-stats", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { stats?: CardStatsMap } | null) => {
+        if (data?.stats && typeof data.stats === "object") {
+          setCardStats(data.stats);
+        }
+      })
+      .catch(() => {
+        // non-blocking telemetry
+      });
 
     if (initialSyncKey && initialSyncKey.trim().length > 0) {
       setPrefillSyncKey(initialSyncKey.trim());
@@ -175,21 +193,83 @@ export function StudyShell({
   const scheduleBackgroundSync = useCallback(
     (nextStore: StudyProgressStore) => {
       if (!syncConfig || !syncConfig.syncStudy) return;
+      pendingStoreRef.current = nextStore;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
       syncTimerRef.current = setTimeout(() => {
-        performDeviceSync(syncConfig, nextStore).then((res) => {
+        const snapshot = pendingStoreRef.current ?? nextStore;
+        pendingStoreRef.current = null;
+        lastAutoPullRef.current = Date.now();
+        performDeviceSync(syncConfig, snapshot).then((res) => {
           if (res.ok) {
             setSyncConfig((cur) =>
               cur
                 ? { ...cur, lastSyncedAt: res.updatedAt ?? cur.lastSyncedAt }
                 : cur,
             );
+            if (res.mergedStudy) {
+              setStore(res.mergedStudy);
+            }
           }
         });
-      }, 1200);
+      }, 400);
     },
     [syncConfig],
   );
+
+  // Auto-sync when returning to the tab (phone → laptop) & flush pending pushes when leaving
+  useEffect(() => {
+    if (!syncConfig || (!syncConfig.syncStudy && !syncConfig.syncGrades)) {
+      return;
+    }
+
+    const pullLatestIfStale = () => {
+      const nowMs = Date.now();
+      if (nowMs - lastAutoPullRef.current < 10_000) return;
+      lastAutoPullRef.current = nowMs;
+      performDeviceSync(syncConfig, storeRef.current).then((res) => {
+        if (res.ok) {
+          setSyncConfig((cur) =>
+            cur
+              ? { ...cur, lastSyncedAt: res.updatedAt ?? cur.lastSyncedAt }
+              : cur,
+          );
+          if (res.mergedStudy) {
+            setStore(res.mergedStudy);
+          }
+        }
+      });
+    };
+
+    const flushPending = () => {
+      if (!pendingStoreRef.current) return;
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+      const snapshot = pendingStoreRef.current;
+      pendingStoreRef.current = null;
+      lastAutoPullRef.current = Date.now();
+      void performDeviceSync(syncConfig, snapshot);
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        flushPending();
+      } else if (document.visibilityState === "visible") {
+        pullLatestIfStale();
+      }
+    };
+
+    window.addEventListener("focus", pullLatestIfStale);
+    window.addEventListener("pagehide", flushPending);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.removeEventListener("focus", pullLatestIfStale);
+      window.removeEventListener("pagehide", flushPending);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [syncConfig]);
 
   const activeTopic: StudyTopic = useMemo(
     () => STUDY_TOPICS.find((t) => t.id === selectedTopicId) ?? STUDY_TOPICS[0],
@@ -228,6 +308,42 @@ export function StudyShell({
         scheduleBackgroundSync(next);
         return next;
       });
+
+      // Optimistically update local community stats & persist anonymously
+      setCardStats((prev) => {
+        const cur = prev[cardId] ?? {
+          wrong: 0,
+          hard: 0,
+          good: 0,
+          easy: 0,
+          total: 0,
+        };
+        return {
+          ...prev,
+          [cardId]: {
+            wrong: cur.wrong + (grade === 1 ? 1 : 0),
+            hard: cur.hard + (grade === 2 ? 1 : 0),
+            good: cur.good + (grade === 3 ? 1 : 0),
+            easy: cur.easy + (grade === 4 ? 1 : 0),
+            total: cur.total + 1,
+          },
+        };
+      });
+
+      fetch("/api/study/card-stats", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardId, grade }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { cardId?: string; stats?: CardStatsMap[string] } | null) => {
+          if (data?.cardId && data.stats) {
+            setCardStats((prev) => ({ ...prev, [data.cardId!]: data.stats! }));
+          }
+        })
+        .catch(() => {
+          // non-blocking telemetry
+        });
     },
     [scheduleBackgroundSync],
   );
@@ -280,6 +396,24 @@ export function StudyShell({
         mode: "topic",
         title,
         items: cards.map((card) => ({ topic, card })),
+      });
+    },
+    [],
+  );
+
+  const launchHardestPractice = useCallback(
+    (hardItems: Array<{ topic: StudyTopic; card: StudyCard }>) => {
+      if (hardItems.length === 0) return;
+      setMobileMenuOpen(false);
+      setPracticeSession({
+        key: `hardest-${Date.now()}`,
+        mode: "daily",
+        title: "Repaso de examen · Preguntas más exigentes",
+        items: hardItems.map(({ topic, card }) => ({
+          topic,
+          card,
+          reason: "weak" as const,
+        })),
       });
     },
     [],
@@ -638,6 +772,7 @@ export function StudyShell({
               <button
                 type="button"
                 onClick={launchDailyPractice}
+                title="Repaso diario FSRS (solo tarjetas que ya estudiaste y tocan hoy)"
                 className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 sm:px-3"
               >
                 <Brain className="h-3.5 w-3.5" />
@@ -694,10 +829,12 @@ export function StudyShell({
           {mainView === "dashboard" ? (
             <StudyDashboard
               store={store}
+              cardStats={cardStats}
               syncActive={Boolean(syncConfig)}
               onOpenSyncModal={() => setShowSyncModal(true)}
               onOpenFsrsInfo={() => setShowFsrsInfo(true)}
               onStartDailyReview={launchDailyPractice}
+              onStartHardestCards={launchHardestPractice}
               onOpenTopic={handleOpenTopic}
               onJumpToSection={handleJumpToSection}
               onSelectCourse={handleSelectCourseFromDashboard}
@@ -757,7 +894,10 @@ export function StudyShell({
                     </button>
                     {activeTopicMetrics.dueCount > 0 && (
                       <span className="font-semibold text-red-600">
-                        {activeTopicMetrics.dueCount} pendientes hoy
+                        {activeTopicMetrics.dueCount}{" "}
+                        {activeTopicMetrics.dueCount === 1
+                          ? "repaso hoy"
+                          : "repasos hoy"}
                       </span>
                     )}
                   </div>
@@ -1034,21 +1174,33 @@ export function StudyShell({
                                   <h4 className="text-xs font-bold text-slate-900 sm:text-sm">
                                     {kc.term}
                                   </h4>
+                                  {kc.formula && (
+                                    <div className="mt-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-emerald-300">
+                                      <code className="block overflow-x-auto whitespace-nowrap">
+                                        {kc.formula}
+                                      </code>
+                                    </div>
+                                  )}
                                   {kc.detail && (
-                                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
                                       {kc.detail}
                                     </p>
                                   )}
                                   {kc.bullets && kc.bullets.length > 0 && (
-                                    <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-slate-600">
+                                    <ul className="mt-2 space-y-2 text-xs leading-relaxed text-slate-600">
                                       {kc.bullets.map((b) => (
                                         <li key={b.label} className="flex gap-2">
                                           <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-                                          <span>
+                                          <span className="min-w-0 flex-1">
                                             <strong className="text-slate-900">
                                               {b.label}:
                                             </strong>{" "}
                                             {b.text}
+                                            {b.formula && (
+                                              <code className="mt-1 block w-fit max-w-full overflow-x-auto rounded-md bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-300">
+                                                {b.formula}
+                                              </code>
+                                            )}
                                           </span>
                                         </li>
                                       ))}
@@ -1106,6 +1258,15 @@ export function StudyShell({
                                 )}
                               </div>
                             ))}
+                          </div>
+                        )}
+
+                        {section.codeBridge && (
+                          <div className="mt-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-900 px-3.5 py-2.5 font-mono text-[11px] text-sky-300">
+                            <Code2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                            <span className="block min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
+                              {section.codeBridge}
+                            </span>
                           </div>
                         )}
 
@@ -1309,6 +1470,7 @@ export function StudyShell({
           key={practiceSession.key}
           items={practiceSession.items}
           store={store}
+          cardStats={cardStats}
           mode={practiceSession.mode}
           title={practiceSession.title}
           onGradeCard={handleGradeCard}
@@ -1320,7 +1482,10 @@ export function StudyShell({
 
       {/* FSRS Explainer Dialog */}
       {showFsrsInfo && (
-        <FsrsInfoModal onClose={() => setShowFsrsInfo(false)} />
+        <FsrsInfoModal
+          courseId={mainView === "topic" ? activeTopic.courseId : undefined}
+          onClose={() => setShowFsrsInfo(false)}
+        />
       )}
 
       {/* Optional Anonymous Sync Modal */}

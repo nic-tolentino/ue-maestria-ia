@@ -6,10 +6,52 @@ import {
   type Card,
   type Grade,
 } from "ts-fsrs";
+import { MODULES } from "@/data/modules";
 import type { StudyCard, StudyTopic } from "@/types/study";
 
 export const STUDY_STORAGE_KEY = "ue-study-fsrs-v1";
-const TARGET_STABILITY_DAYS = 21; // 3 weeks stability = 100% long-term consolidation
+const MIN_TARGET_STABILITY_DAYS = 21; // Floor once exam is < 3 weeks away or passed
+const MAX_TARGET_STABILITY_DAYS = 120; // Cap for very distant exams
+
+const SEMESTER_EXAM_DATES: Record<1 | 2, { iso: string; labelEs: string }> = {
+  1: { iso: "2027-04-10", labelEs: "10 abr 2027" },
+  2: { iso: "2027-07-10", labelEs: "10 jul 2027" },
+};
+
+export interface CourseExamInfo {
+  examDateIso: string;
+  examDateLabelEs: string;
+  daysUntilExam: number;
+  targetStabilityDays: number;
+}
+
+export function getCourseExamInfo(
+  courseId?: string,
+  now: Date = new Date(),
+): CourseExamInfo {
+  const mod = courseId ? MODULES.find((m) => m.id === courseId) : undefined;
+  const sem: 1 | 2 = mod?.semester === 2 ? 2 : 1;
+  const cfg = SEMESTER_EXAM_DATES[sem];
+  const examMs = Date.parse(`${cfg.iso}T09:00:00Z`);
+  const daysUntilExam = Math.max(
+    0,
+    Math.ceil((examMs - now.getTime()) / (24 * 60 * 60 * 1000)),
+  );
+  const targetStabilityDays =
+    daysUntilExam > 0
+      ? Math.max(
+          MIN_TARGET_STABILITY_DAYS,
+          Math.min(MAX_TARGET_STABILITY_DAYS, daysUntilExam),
+        )
+      : MIN_TARGET_STABILITY_DAYS;
+
+  return {
+    examDateIso: cfg.iso,
+    examDateLabelEs: cfg.labelEs,
+    daysUntilExam,
+    targetStabilityDays,
+  };
+}
 
 const scheduler = fsrs({
   enable_fuzz: false,
@@ -375,6 +417,7 @@ export function getCardMastery(
   store: StudyProgressStore,
   cardId: string,
   now: Date = new Date(),
+  targetStabilityDays: number = MIN_TARGET_STABILITY_DAYS,
 ): CardMasteryInfo {
   const rec = store.cards[cardId];
   if (!rec || rec.reps === 0) {
@@ -397,7 +440,7 @@ export function getCardMastery(
   const consolidation = Math.min(
     1,
     Math.log(1 + Math.max(0, rec.stability)) /
-      Math.log(1 + TARGET_STABILITY_DAYS),
+      Math.log(1 + Math.max(MIN_TARGET_STABILITY_DAYS, targetStabilityDays)),
   );
   const masteryPct = Math.round(
     Math.max(0, Math.min(1, retrievability * consolidation)) * 100,
@@ -431,6 +474,7 @@ export function getCardsMetrics(
   cards: StudyCard[],
   store: StudyProgressStore,
   now: Date = new Date(),
+  targetStabilityDays: number = MIN_TARGET_STABILITY_DAYS,
 ): AggregateMetrics {
   const totalCards = cards.length;
   if (totalCards === 0) {
@@ -452,7 +496,7 @@ export function getCardsMetrics(
   let weakCount = 0;
 
   for (const c of cards) {
-    const info = getCardMastery(store, c.id, now);
+    const info = getCardMastery(store, c.id, now, targetStabilityDays);
     sumMastery += info.masteryPct;
     if (info.seen) {
       seenCount++;
@@ -480,7 +524,8 @@ export function getTopicMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
-  return getCardsMetrics(topic.cards, store, now);
+  const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
+  return getCardsMetrics(topic.cards, store, now, targetStabilityDays);
 }
 
 export function getSectionMetrics(
@@ -489,8 +534,9 @@ export function getSectionMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
+  const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
   const sectionCards = topic.cards.filter((c) => c.sectionId === sectionId);
-  return getCardsMetrics(sectionCards, store, now);
+  return getCardsMetrics(sectionCards, store, now, targetStabilityDays);
 }
 
 export function getCourseMetrics(
@@ -499,28 +545,32 @@ export function getCourseMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
+  const { targetStabilityDays } = getCourseExamInfo(courseId, now);
   const cards = topics
     .filter((t) => t.courseId === courseId)
     .flatMap((t) => t.cards);
-  return getCardsMetrics(cards, store, now);
+  return getCardsMetrics(cards, store, now, targetStabilityDays);
 }
 
+/**
+ * Builds today's spaced-repetition queue strictly from cards the learner has
+ * ALREADY studied (`info.seen && info.dueNow`). Unseen cards are never mixed
+ * in automatically — learners add new cards to their routine by studying a
+ * topic/section first and practicing it.
+ */
 export function buildDailyQueue(
   topics: StudyTopic[],
   store: StudyProgressStore,
   now: Date = new Date(),
-  maxTotal = 15,
-  maxNew = 8,
+  maxTotal = 20,
 ): DailyQueueItem[] {
   const dueOrWeak: Array<DailyQueueItem & { priority: number }> = [];
-  const unseen: DailyQueueItem[] = [];
 
   for (const topic of topics) {
+    const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
     for (const card of topic.cards) {
-      const info = getCardMastery(store, card.id, now);
-      if (!info.seen) {
-        unseen.push({ topic, card, reason: "new" });
-      } else if (info.dueNow) {
+      const info = getCardMastery(store, card.id, now, targetStabilityDays);
+      if (info.seen && info.dueNow) {
         dueOrWeak.push({
           topic,
           card,
@@ -533,15 +583,9 @@ export function buildDailyQueue(
 
   dueOrWeak.sort((a, b) => a.priority - b.priority);
 
-  const selected: DailyQueueItem[] = dueOrWeak
+  return dueOrWeak
     .slice(0, maxTotal)
     .map(({ topic, card, reason }) => ({ topic, card, reason }));
-
-  const remainingSlots = Math.max(0, maxTotal - selected.length);
-  const newToAdd = Math.min(remainingSlots, maxNew);
-  selected.push(...unseen.slice(0, newToAdd));
-
-  return selected;
 }
 
 export function getWeakSpots(
@@ -552,8 +596,9 @@ export function getWeakSpots(
   const groups = new Map<string, WeakSpotGroup>();
 
   for (const topic of topics) {
+    const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
     for (const card of topic.cards) {
-      const info = getCardMastery(store, card.id, now);
+      const info = getCardMastery(store, card.id, now, targetStabilityDays);
       if (!info.isWeak) continue;
 
       const key = `${topic.id}::${card.sectionId}`;

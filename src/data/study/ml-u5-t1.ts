@@ -207,29 +207,41 @@ export const ML_U5_T1: StudyTopic = {
       keyConcepts: [
         {
           term: "Exactitud (Accuracy)",
+          formula: "(VP + VN) / (VP + VN + FP + FN)",
           detail:
-            "Proporción total de aciertos. Solo fiable cuando las clases están equilibradas y FP y FN cuestan parecido.",
+            "Proporción total de aciertos sobre toda la matriz. Solo fiable cuando las clases están equilibradas y FP y FN cuestan parecido.",
         },
         {
           term: "Precisión (Precision)",
+          formula: "Columna (+) → VP / (VP + FP)",
           detail:
-            "De todo lo que el modelo marcó como positivo, ¿cuánto lo era de verdad? Priorízala cuando cada falsa alarma (FP) genera un coste elevado.",
+            "Mira solo la 1ª columna (lo predicho como positivo): de todo lo que el modelo marcó como positivo, ¿cuánto lo era de verdad? Priorízala cuando cada falsa alarma (FP) genera un coste elevado.",
         },
         {
           term: "Sensibilidad / Exhaustividad (Recall / TPR)",
+          formula: "Fila (+) → VP / (VP + FN)",
           detail:
-            "De todos los positivos reales que existen, ¿cuántos detectó el modelo? Priorízala cuando omitir un positivo (FN) es crítico (cáncer, fraude).",
+            "Mira solo la 1ª fila (los positivos reales): de todos los positivos reales que existen, ¿cuántos detectó el modelo? Priorízala cuando omitir un positivo (FN) es crítico (cáncer, fraude).",
+        },
+        {
+          term: "Especificidad (Specificity / TNR)",
+          formula: "Fila (−) → VN / (VN + FP)",
+          detail:
+            "Mira solo la 2ª fila (los negativos reales): de todos los negativos reales, ¿cuántos descartó bien? Es el complemento de FPR = FP / (FP + VN) usado en la curva ROC.",
         },
         {
           term: "F1 Score y Balanced Accuracy",
+          fullWidth: true,
           bullets: [
             {
               label: "F1 Score",
+              formula: "2 · (Precision · Recall) / (Precision + Recall)",
               text: "Media armónica de Precision y Recall (penaliza fuerte si una de las dos cae; no usa VN).",
             },
             {
               label: "Balanced Accuracy",
-              text: "Promedia el acierto de cada clase (TPR y TNR) para compensar el peso desigual de las clases.",
+              formula: "(Recall + Especificidad) / 2",
+              text: "Promedia el acierto de cada clase (TPR y TNR) para compensar el peso desigual en datasets desbalanceados.",
             },
           ],
         },
@@ -240,29 +252,8 @@ export const ML_U5_T1: StudyTopic = {
             "Métrica basada en probabilidades continuas: evalúa la calidad de la confianza del modelo, penalizando duramente equivocarse con una probabilidad muy segura.",
         },
       ],
-      formulas: [
-        {
-          name: "Métricas clave derivadas de la matriz de confusión",
-          lines: [
-            { label: "Accuracy", formula: "(VP + VN) / (VP + VN + FP + FN)" },
-            { label: "Precision", formula: "VP / (VP + FP)" },
-            { label: "Recall (TPR)", formula: "VP / (VP + FN)" },
-            {
-              label: "F1 Score",
-              formula: "2 · (Precision · Recall) / (Precision + Recall)",
-            },
-            { label: "FPR (eje X ROC)", formula: "FP / (FP + VN)" },
-          ],
-          annotations: [
-            "VP (TP): positivos reales correctamente detectados.",
-            "FP: negativos reales marcados por error como positivos (falsa alarma).",
-            "FN: positivos reales que el modelo no detectó.",
-            "VN (TN): negativos reales correctamente descartados.",
-          ],
-          codeBridge:
-            "from sklearn.metrics import precision_score, recall_score, f1_score, balanced_accuracy_score, log_loss",
-        },
-      ],
+      codeBridge:
+        "from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, balanced_accuracy_score, log_loss",
     },
     {
       id: "curvas-roc-pr",

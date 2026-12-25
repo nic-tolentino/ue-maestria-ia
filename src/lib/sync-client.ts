@@ -312,7 +312,7 @@ export async function performDeviceSync(
       nextPayload.grades = mergedGrades;
     }
 
-    // 4. Push merged state back
+    // 4. Push merged state back (keepalive ensures phone tab lock/close finishes push)
     const putRes = await fetch("/api/sync", {
       method: "PUT",
       headers: {
@@ -320,6 +320,7 @@ export async function performDeviceSync(
         "X-Sync-Key": syncKey,
       },
       body: JSON.stringify({ payload: nextPayload }),
+      keepalive: true,
     });
 
     if (!putRes.ok) {

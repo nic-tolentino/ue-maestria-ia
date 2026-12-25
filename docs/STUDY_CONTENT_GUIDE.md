@@ -34,7 +34,12 @@ Seguir fielmente la jerarquía oficial de UE Valencia / Canvas:
   - Si un concepto enumera varios elementos (p. ej. *5 dimensiones de evaluación*, *4 tipos de data leakage*), usar **listas con viñetas (`bullets[]`)** y `fullWidth: true`, nunca un párrafo comprimido con comas.
   - **Una fórmula por línea (`lines[]`):** nunca apilar varias ecuaciones en la misma línea separadas por `·`. Incluir anotaciones de símbolos y puente a Python (`codeBridge`) cuando aporte valor.
 - **Ayudas visuales e interactivas:**
-  - Incluir diagramas claros o laboratorios interactivos en los apartados centrales (p. ej. Train/Val/Test, Underfitting/Overfitting interactivo, K-Fold/Stratified/Series temporales, Matriz de confusión, ROC-AUC interactivo, Data Leakage).
+  - Incluir diagramas claros o laboratorios interactivos en los apartados centrales (p. ej. Train/Val/Test, Underfitting/Overfitting interactivo, K-Fold/Stratified/Series temporales, Matriz de confusión con círculo interactivo, ROC-AUC interactivo, Data Leakage).
+  - Evitar duplicar contenido entre el esquema visual y las tarjetas/fórmulas inferiores: cada definición o ecuación vive en un único lugar (p. ej. las definiciones de VP/FN/FP/VN dentro de la matriz visual y las fórmulas de cada métrica dentro de su propia tarjeta).
+  - Para conceptos clave que conviene dominar en profundidad, ofrecer **ejemplos reales concretos en un diálogo opcional** (modal) para mantener limpio el resumen principal.
+- **Ejemplos basados en actividades del Máster:**
+  - Podemos usar nuestras propias entregas/actividades del Máster como fuente de ejemplos reales **únicamente cuando el enunciado y el dataset sean fijos y comunes para toda la clase** (p. ej. *Wholesale Customers* en clustering de ML U3 o los entornos fijos de Reinforcement Learning en U4).
+  - **No** usar casos de estudio elegidos libremente por un grupo/estudiante concreto (donde cada equipo escoge un tema distinto), para que el ejemplo resulte útil y reconocible para todos los compañeros.
 
 ---
 
@@ -54,12 +59,15 @@ Evitar tarjetas abiertas de tipo *"piensa la respuesta y júzgate tú mismo"*. U
    - Bloques limpios de 4–5 pares, registrados como tarjeta FSRS para garantizar dominio real de cada combinación.
 
 ### Reglas críticas de calidad en las preguntas
-- **Equilibrio estricto en la longitud de las opciones (ANTI-SESGO):**
-  - **Nunca** hacer que la respuesta correcta sea sistemáticamente la más larga o detallada.
-  - Los distractores deben ser igual de verosímiles, técnicos y de longitud similar a la opción correcta (y en al menos la mitad de las preguntas, algún distractor debe ser igual o ligeramente más largo que la correcta).
-  - Antes de cerrar un tema, verificar con un chequeo rápido que la opción correcta no sea la más larga en más de ~25–30 % de los MCQs.
+- **Equilibrio estricto en la longitud y posición de las opciones (ANTI-SESGO):**
+  - **Nunca** hacer que la respuesta correcta sea sistemáticamente la más larga o detallada (objetivo: correcta más larga en ≤ 25–30 % de los MCQs).
+  - **Distribuir `correctIndex` de forma equilibrada entre A, B, C y D** (~25 % cada letra) para evitar sesgo posicional.
+  - Verificar ambos criterios automáticamente con un script antes de dar por cerrado un tema.
 - **Enunciados 100 % autosuficientes:** nunca preguntar por *"la Tabla 3"* o *"el apartado 2.1 del PDF"*.
 - **Explicación útil por opción (`optionRationales`) tras responder:**
   - Además de la explicación resumen (`explanation`), incluir `optionRationales` (1 a 1 con cada opción) en todas las preguntas `mcq` y `multi`.
   - Para cada distractor incorrecto, explicar concretamente **qué significa ese término en realidad o por qué falla en ese escenario**, para que cualquier error genere aprendizaje inmediato.
-- **Experiencia de práctica en modo enfoque (pantalla completa):** practicar siempre en diálogo modal a pantalla completa para evitar cambiar de pestaña y mirar el resumen durante la pregunta.
+- **Experiencia de práctica en modo enfoque (pantalla completa):**
+  - Practicar siempre en diálogo modal a pantalla completa para evitar cambiar de pestaña y mirar el resumen durante la pregunta.
+  - **Aleatorización automática:** tanto el orden de las preguntas como el orden de las opciones de respuesta (en opción única, selección múltiple y ambas columnas de emparejar) se barajan en cada sesión/intento.
+  - **Telemetría anónima de dificultad:** tras responder cada pregunta, se muestra la distribución anónima de la clase (`Fallo`, `Difícil`, `Bien`, `Fácil`) para detectar preguntas exigentes y enfocar el repaso de examen.

@@ -315,6 +315,42 @@ export function SyncModal({
         {/* Active vs Setup Body */}
         {config ? (
           <div className="mt-4 space-y-3">
+            {prefillKey &&
+              normalizeClientSyncKey(prefillKey) !==
+                normalizeClientSyncKey(config.syncKey) && (
+                <div className="rounded-xl border border-indigo-300 bg-indigo-50 p-3.5 text-xs text-indigo-950">
+                  <p className="font-bold">
+                    Enlace de otro código detectado:{" "}
+                    <code className="font-mono">{prefillKey}</code>
+                  </p>
+                  <p className="mt-1 text-indigo-900">
+                    Este dispositivo usa actualmente{" "}
+                    <code className="font-mono">{config.syncKey}</code>. Puedes
+                    cambiar al código del enlace fusionando tus datos locales.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      runSync({
+                        syncKey: normalizeClientSyncKey(prefillKey),
+                        syncStudy,
+                        syncGrades,
+                        lastSyncedAt: null,
+                      })
+                    }
+                    className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    <span>
+                      {busy
+                        ? "Cambiando y fusionando..."
+                        : "Cambiar y fusionar con este código"}
+                    </span>
+                  </button>
+                </div>
+              )}
+
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
@@ -389,7 +425,11 @@ export function SyncModal({
                   {new Date(config.lastSyncedAt).toLocaleString("es-ES", {
                     dateStyle: "short",
                     timeStyle: "short",
-                  })}
+                  })}{" "}
+                  ·{" "}
+                  <strong className="font-mono text-slate-600">
+                    {Object.keys(studyStore.cards).length} tarjetas
+                  </strong>
                 </p>
               )}
             </div>

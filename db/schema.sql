@@ -38,3 +38,13 @@ CREATE TABLE IF NOT EXISTS study_sync_profiles (
   payload JSONB NOT NULL,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Anonymous aggregate difficulty distribution per study card (no user IDs)
+CREATE TABLE IF NOT EXISTS study_card_stats (
+  card_id TEXT PRIMARY KEY,
+  wrong_count INTEGER NOT NULL DEFAULT 0,
+  hard_count INTEGER NOT NULL DEFAULT 0,
+  good_count INTEGER NOT NULL DEFAULT 0,
+  easy_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -4,10 +4,12 @@ import { useState } from "react";
 import {
   CheckCircle2,
   Lock,
+  RefreshCw,
   SlidersHorizontal,
   XCircle,
 } from "lucide-react";
 import type { StudyDiagramId } from "@/types/study";
+import { ConfusionMatrixVisual } from "./ConfusionMatrixVisual";
 import { RocAucVisual } from "./RocAucVisual";
 
 /* -------------------------------------------------------------------------- */
@@ -628,97 +630,7 @@ function CrossValidationVisual() {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* 4. Confusion Matrix Visual                                                 */
-/* -------------------------------------------------------------------------- */
-
-function ConfusionMatrixVisual() {
-  return (
-    <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
-      <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-600">
-        Esquema visual · Matriz de confusión (cómo se leen Precision y Recall)
-      </p>
-
-      <div className="mx-auto max-w-lg">
-        <div className="mb-1.5 grid grid-cols-3 text-center text-[10px] font-bold text-slate-500 sm:text-[11px]">
-          <div />
-          <div className="col-span-2 uppercase tracking-wide text-slate-700">
-            Clase predicha
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] sm:gap-2 sm:text-xs">
-          <div className="flex items-end justify-end pr-1 pb-1 text-[10px] font-bold uppercase text-slate-500 sm:pr-2 sm:text-[11px]">
-            Real ↓
-          </div>
-          <div className="rounded-lg bg-slate-200/70 px-1 py-1.5 font-bold text-slate-800">
-            <span className="sm:hidden">Pred. (+)</span>
-            <span className="hidden sm:inline">Predicho Positivo (+)</span>
-          </div>
-          <div className="rounded-lg bg-slate-200/70 px-1 py-1.5 font-bold text-slate-800">
-            <span className="sm:hidden">Pred. (−)</span>
-            <span className="hidden sm:inline">Predicho Negativo (−)</span>
-          </div>
-
-          {/* Row 1: Real Positive */}
-          <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-1.5 py-2 font-bold text-slate-800 sm:px-2.5">
-            <span className="sm:hidden">Real (+)</span>
-            <span className="hidden sm:inline">Real Positivo (+)</span>
-          </div>
-          <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-2 sm:p-3">
-            <div className="text-xs font-extrabold text-emerald-900 sm:text-sm">
-              VP (TP)
-            </div>
-            <div className="mt-0.5 text-[10px] leading-tight text-emerald-800 sm:text-[11px]">
-              Positivo detectado
-            </div>
-          </div>
-          <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-2 sm:p-3">
-            <div className="text-xs font-extrabold text-rose-900 sm:text-sm">
-              FN
-            </div>
-            <div className="mt-0.5 text-[10px] leading-tight text-rose-800 sm:text-[11px]">
-              Positivo omitido
-            </div>
-          </div>
-
-          {/* Row 2: Real Negative */}
-          <div className="flex items-center justify-end rounded-lg bg-slate-200/70 px-1.5 py-2 font-bold text-slate-800 sm:px-2.5">
-            <span className="sm:hidden">Real (−)</span>
-            <span className="hidden sm:inline">Real Negativo (−)</span>
-          </div>
-          <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-2 sm:p-3">
-            <div className="text-xs font-extrabold text-amber-900 sm:text-sm">
-              FP
-            </div>
-            <div className="mt-0.5 text-[10px] leading-tight text-amber-800 sm:text-[11px]">
-              Falsa alarma
-            </div>
-          </div>
-          <div className="rounded-xl border-2 border-sky-300 bg-sky-50 p-2 sm:p-3">
-            <div className="text-xs font-extrabold text-sky-900 sm:text-sm">
-              VN (TN)
-            </div>
-            <div className="mt-0.5 text-[10px] leading-tight text-sky-800 sm:text-[11px]">
-              Negativo descartado
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
-            <strong className="text-indigo-800">Precision (columna +):</strong>{" "}
-            mira solo la 1ª columna → <code>VP / (VP + FP)</code>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700">
-            <strong className="text-emerald-800">Recall / TPR (fila +):</strong>{" "}
-            mira solo la 1ª fila → <code>VP / (VP + FN)</code>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
+/* 4. Confusion Matrix Visual lives in ./ConfusionMatrixVisual.tsx */
 
 /* -------------------------------------------------------------------------- */
 /* 5. Data Leakage Visual (Correct vs Contaminated Pipeline)                  */
@@ -785,6 +697,303 @@ function DataLeakageVisual() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 6. Linear vs. Log-Uniform Search Scale Visual                              */
+/* -------------------------------------------------------------------------- */
+
+function LogScaleVisual() {
+  // 10 evenly-spaced points on [0.0001, 0.1] in linear space (mapped onto a log axis!)
+  const linearVals = Array.from(
+    { length: 10 },
+    (_, i) => 0.0001 + (i / 9) * (0.1 - 0.0001),
+  );
+  // 10 evenly-spaced points in log10 space [-4, -1]
+  const logVals = Array.from({ length: 10 }, (_, i) =>
+    Math.pow(10, -4 + (i / 9) * 3),
+  );
+
+  // Position along log axis [0..100%]
+  const toLogPct = (v: number) => ((Math.log10(v) - -4) / 3) * 100;
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · 10 muestras de learning rate en [0,0001 · 0,1]
+      </p>
+
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5">
+        {/* Linear scale */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="font-bold text-rose-700">
+              ✗ Escala lineal (9 de 10 muestras se amontonan arriba)
+            </span>
+          </div>
+          <div className="relative h-7 rounded-lg bg-slate-100 px-3">
+            <div className="absolute right-3 left-3 top-1/2 h-0.5 -translate-y-1/2 bg-slate-300" />
+            {linearVals.map((v, i) => (
+              <span
+                key={i}
+                className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-rose-500 shadow-xs"
+                style={{ left: `calc(12px + (100% - 24px) * ${toLogPct(v) / 100})` }}
+                title={`lr = ${v.toFixed(4)}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Log-uniform scale */}
+        <div>
+          <div className="mb-1.5 flex items-center justify-between text-xs">
+            <span className="font-bold text-emerald-700">
+              ✓ Escala log-uniforme (equilibra cada orden de magnitud)
+            </span>
+          </div>
+          <div className="relative h-7 rounded-lg bg-slate-100 px-3">
+            <div className="absolute right-3 left-3 top-1/2 h-0.5 -translate-y-1/2 bg-slate-300" />
+            {logVals.map((v, i) => (
+              <span
+                key={i}
+                className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-emerald-600 shadow-xs"
+                style={{ left: `calc(12px + (100% - 24px) * ${toLogPct(v) / 100})` }}
+                title={`lr = ${v.toExponential(1)}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div className="flex justify-between px-1 font-mono text-[10px] font-semibold text-slate-500">
+          <span>10⁻⁴ (0,0001)</span>
+          <span>10⁻³ (0,001)</span>
+          <span>10⁻² (0,01)</span>
+          <span>10⁻¹ (0,1)</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. Interactive Grid Search vs. Random Search Lab                           */
+/* -------------------------------------------------------------------------- */
+
+const GRID_PTS = [0.2, 0.5, 0.8].flatMap((x) =>
+  [0.2, 0.5, 0.8].map((y) => ({ x, y })),
+);
+
+// Hidden 1D performance curve along the IMPORTANT hyperparameter (x), peak at x = 0.68
+function hiddenScore(x: number): number {
+  return 0.55 + 0.42 * Math.exp(-Math.pow((x - 0.68) / 0.14, 2));
+}
+
+function makeRandom9(seed: number): Array<{ x: number; y: number }> {
+  let s = seed >>> 0;
+  const next = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  return Array.from({ length: 9 }, () => ({
+    x: 0.08 + next() * 0.84,
+    y: 0.08 + next() * 0.84,
+  }));
+}
+
+function GridVsRandomVisual() {
+  const [seed, setSeed] = useState(42);
+  const randPts = makeRandom9(seed);
+
+  const bestGrid = Math.max(...GRID_PTS.map((p) => hiddenScore(p.x)));
+  const bestRand = Math.max(...randPts.map((p) => hiddenScore(p.x)));
+
+  const W = 210;
+  const H = 185;
+  const padL = 22;
+  const padR = 10;
+  const padT = 36;
+  const padB = 22;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+  const sx = (x: number) => padL + x * pw;
+  const sy = (y: number) => padT + (1 - y) * ph;
+
+  // Top curve showing the true effect of the important hyperparameter x
+  const curveStr = Array.from({ length: 40 }, (_, i) => {
+    const x = i / 39;
+    const score = hiddenScore(x); // 0.55..0.97
+    const norm = (score - 0.5) / 0.5;
+    const cy = padT - 4 - norm * 26;
+    return `${sx(x).toFixed(1)},${cy.toFixed(1)}`;
+  }).join(" ");
+
+  return (
+    <div className="mt-4 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 sm:p-5">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="h-4 w-4 text-indigo-600" />
+          <h4 className="text-xs font-bold uppercase tracking-wide text-indigo-950 sm:text-sm">
+            Laboratorio · Por qué Random Search supera a Grid Search (9 pruebas)
+          </h4>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSeed((s) => s + 17)}
+          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-800 transition hover:bg-indigo-50"
+        >
+          <RefreshCw className="h-3 w-3" />
+          <span>Re-muestrear Random</span>
+        </button>
+      </div>
+
+      <p className="mb-3 text-xs leading-relaxed text-slate-600">
+        Supón que el <strong>Hiperparámetro X</strong> domina el rendimiento
+        (curva verde superior) y el <strong>Hiperparámetro Y</strong> apenas
+        influye. Con el mismo presupuesto de <strong>9 evaluaciones</strong>,{" "}
+        Grid solo prueba <strong>3 valores distintos de X</strong>, mientras
+        Random prueba <strong>9 valores distintos</strong>.
+      </p>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Grid Search */}
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-bold text-slate-800">Grid Search (3×3)</span>
+            <span className="font-mono font-bold text-amber-700">
+              Mejor: {bestGrid.toFixed(2)}
+            </span>
+          </div>
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Grid Search 3x3">
+            <polyline points={curveStr} fill="none" stroke="#10b981" strokeWidth="2" />
+            <rect x={padL} y={padT} width={pw} height={ph} fill="#f8fafc" stroke="#cbd5e1" />
+            {GRID_PTS.map((p, i) => (
+              <g key={i}>
+                <line x1={sx(p.x)} y1={padT} x2={sx(p.x)} y2={padT + ph} stroke="#e2e8f0" strokeDasharray="2 2" />
+                <circle cx={sx(p.x)} cy={sy(p.y)} r="4" fill="#4f46e5" />
+              </g>
+            ))}
+            <text x={padL + pw / 2} y={H - 5} textAnchor="middle" className="fill-slate-600 text-[9px] font-semibold">
+              Hiperparámetro importante (solo 3 valores)
+            </text>
+          </svg>
+        </div>
+
+        {/* Random Search */}
+        <div className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="font-bold text-slate-800">Random Search (9)</span>
+            <span className="font-mono font-bold text-emerald-700">
+              Mejor: {bestRand.toFixed(2)}
+            </span>
+          </div>
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Random Search 9 muestras">
+            <polyline points={curveStr} fill="none" stroke="#10b981" strokeWidth="2" />
+            <rect x={padL} y={padT} width={pw} height={ph} fill="#f8fafc" stroke="#cbd5e1" />
+            {randPts.map((p, i) => (
+              <g key={i}>
+                <line x1={sx(p.x)} y1={padT} x2={sx(p.x)} y2={padT + ph} stroke="#d1fae5" strokeDasharray="2 2" />
+                <circle cx={sx(p.x)} cy={sy(p.y)} r="4" fill="#059669" />
+              </g>
+            ))}
+            <text x={padL + pw / 2} y={H - 5} textAnchor="middle" className="fill-slate-600 text-[9px] font-semibold">
+              Hiperparámetro importante (9 valores distintos)
+            </text>
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 8. Bayesian Optimization Loop Visual                                       */
+/* -------------------------------------------------------------------------- */
+
+function BayesianLoopVisual() {
+  const steps = [
+    { n: "1", title: "Historial", desc: "Resultados ya evaluados", cls: "border-slate-300 bg-slate-100 text-slate-900" },
+    { n: "2", title: "Modelo sustituto", desc: "Estima media + incertidumbre", cls: "border-indigo-200 bg-indigo-50 text-indigo-950" },
+    { n: "3", title: "Adquisición", desc: "Equilibra exploración / explotación", cls: "border-teal-200 bg-teal-50 text-teal-950" },
+    { n: "4", title: "Evaluar punto", desc: "Entrena y valida en CV", cls: "border-red-200 bg-red-50 text-red-950" },
+  ];
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Ciclo iterativo de la optimización bayesiana
+      </p>
+
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+        {steps.map((s) => (
+          <div key={s.n} className={`rounded-xl border p-3 ${s.cls}`}>
+            <div className="text-[10px] font-extrabold uppercase tracking-wide opacity-70">
+              Paso {s.n}
+            </div>
+            <div className="mt-0.5 text-xs font-bold">{s.title}</div>
+            <div className="mt-1 text-[11px] leading-snug opacity-85">
+              {s.desc}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+        <div className="rounded-xl border border-sky-200 bg-white p-3">
+          <strong className="text-sky-900">Exploración (alta incertidumbre):</strong>{" "}
+          prueba regiones poco conocidas por si esconden un óptimo mejor.
+        </div>
+        <div className="rounded-xl border border-emerald-200 bg-white p-3">
+          <strong className="text-emerald-900">Explotación (alto rendimiento esperado):</strong>{" "}
+          refina cerca de las mejores configuraciones ya observadas.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. Nested Cross-Validation Visual                                          */
+/* -------------------------------------------------------------------------- */
+
+function NestedCvVisual() {
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Nested Cross-Validation (2 bucles separados)
+      </p>
+
+      <div className="rounded-2xl border-2 border-red-300 bg-red-50/40 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wide text-red-900">
+            Bucle externo · Evaluación imparcial (K_ext folds)
+          </span>
+          <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-red-800">
+            Fold externo intacto
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-red-950/80">
+          Reserva un fold que <strong>nunca</strong> participa en elegir
+          hiperparámetros. Al final evalúa ahí el modelo reentrenado.
+        </p>
+
+        <div className="mt-3 rounded-xl border-2 border-indigo-300 bg-white p-3.5">
+          <div className="text-xs font-extrabold uppercase tracking-wide text-indigo-900">
+            Bucle interno · Búsqueda de hiperparámetros (K_int folds)
+          </div>
+          <p className="mt-1 text-xs text-slate-600">
+            Ejecuta Grid / Random / Bayesiana sobre el entrenamiento externo para
+            seleccionar la mejor configuración interna <code>λ*</code>.
+          </p>
+        </div>
+      </div>
+
+      <p className="text-xs text-slate-600">
+        <strong>Ejemplo de coste:</strong> 5 folds externos × 5 internos × 20
+        configuraciones = <strong>500 entrenamientos internos</strong> (+ 5
+        reentrenamientos externos).
+      </p>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Dispatcher                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -802,5 +1011,13 @@ export function TopicVisual({ diagramId }: { diagramId: StudyDiagramId }) {
       return <RocAucVisual />;
     case "data-leakage":
       return <DataLeakageVisual />;
+    case "log-scale":
+      return <LogScaleVisual />;
+    case "grid-vs-random-interactive":
+      return <GridVsRandomVisual />;
+    case "bayesian-loop":
+      return <BayesianLoopVisual />;
+    case "nested-cv":
+      return <NestedCvVisual />;
   }
 }

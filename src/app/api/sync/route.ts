@@ -8,6 +8,9 @@ import {
   validateSyncPayload,
 } from "@/lib/sync-store";
 
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
 function extractKey(request: NextRequest): string | null {
   const key = request.headers.get("x-sync-key");
   if (!key || !isValidSyncKey(key)) return null;
@@ -34,13 +37,19 @@ export async function GET(request: NextRequest) {
   try {
     const rec = await getSyncProfile(syncKey);
     if (!rec) {
-      return NextResponse.json({ exists: false, payload: null, updatedAt: null });
+      return NextResponse.json(
+        { exists: false, payload: null, updatedAt: null },
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
-    return NextResponse.json({
-      exists: true,
-      payload: rec.payload,
-      updatedAt: rec.updatedAt,
-    });
+    return NextResponse.json(
+      {
+        exists: true,
+        payload: rec.payload,
+        updatedAt: rec.updatedAt,
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (err) {
     console.error("[sync:GET]", err);
     return NextResponse.json(

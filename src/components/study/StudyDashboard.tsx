@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import {
   AlertCircle,
+  BarChart3,
   BookOpen,
   Brain,
   Check,
@@ -29,14 +30,17 @@ import {
   type MasteryStatus,
   type StudyProgressStore,
 } from "@/lib/study-srs";
-import type { StudyTopic } from "@/types/study";
+import type { CardStatsMap } from "@/lib/study-stats-store";
+import type { StudyCard, StudyTopic } from "@/types/study";
 
 interface StudyDashboardProps {
   store: StudyProgressStore;
+  cardStats: CardStatsMap;
   syncActive: boolean;
   onOpenSyncModal: () => void;
   onOpenFsrsInfo: () => void;
   onStartDailyReview: () => void;
+  onStartHardestCards: (items: Array<{ topic: StudyTopic; card: StudyCard }>) => void;
   onOpenTopic: (topic: StudyTopic, mode?: "summary" | "practice") => void;
   onJumpToSection: (topic: StudyTopic, sectionId: string) => void;
   onSelectCourse: (courseId: string) => void;
@@ -58,10 +62,12 @@ function statusPillClass(status: MasteryStatus): string {
 
 export function StudyDashboard({
   store,
+  cardStats,
   syncActive,
   onOpenSyncModal,
   onOpenFsrsInfo,
   onStartDailyReview,
+  onStartHardestCards,
   onOpenTopic,
   onJumpToSection,
   onSelectCourse,
@@ -73,11 +79,37 @@ export function StudyDashboard({
 
   const now = new Date();
   const dailyQueue = buildDailyQueue(STUDY_TOPICS, store, now);
-  const dueCount = dailyQueue.filter((q) => q.reason !== "new").length;
-  const newCount = dailyQueue.filter((q) => q.reason === "new").length;
+  const weakDueCount = dailyQueue.filter((q) => q.reason === "weak").length;
+  const scheduledDueCount = dailyQueue.length - weakDueCount;
+  const totalSeenCards = Object.values(store.cards).filter(
+    (c) => c.reps > 0,
+  ).length;
   const estMinutes = Math.max(1, Math.ceil(dailyQueue.length * 0.4));
 
   const weakSpots = getWeakSpots(STUDY_TOPICS, store, now);
+
+  // Community hardest cards: cards with >= 2 responses and >= 40% wrong+hard
+  const communityHardest = STUDY_TOPICS.flatMap((topic) =>
+    topic.cards.map((card) => {
+      const s = cardStats[card.id];
+      if (!s || s.total < 2) return null;
+      const toughRate = (s.wrong + s.hard) / s.total;
+      if (toughRate < 0.4) return null;
+      return { topic, card, stats: s, toughRate };
+    }),
+  )
+    .filter(
+      (
+        item,
+      ): item is {
+        topic: StudyTopic;
+        card: StudyCard;
+        stats: CardStatsMap[string];
+        toughRate: number;
+      } => Boolean(item),
+    )
+    .sort((a, b) => b.toughRate - a.toughRate || b.stats.wrong - a.stats.wrong)
+    .slice(0, 10);
 
   const recentTopics = store.recentTopics
     .map((entry) => ({
@@ -156,21 +188,34 @@ export function StudyDashboard({
 
             <h2 className="mt-2.5 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">
               {dailyQueue.length > 0
-                ? `${dailyQueue.length} ${dailyQueue.length === 1 ? "tarjeta" : "tarjetas"} para hoy`
-                : "¡Estás al día con tus repasos!"}
+                ? `${dailyQueue.length} ${dailyQueue.length === 1 ? "repaso" : "repasos"} para hoy`
+                : totalSeenCards === 0
+                  ? "Empieza estudiando un tema"
+                  : "¡Estás al día con tus repasos!"}
             </h2>
             <p className="mt-1 text-sm text-slate-600">
               {dailyQueue.length > 0 ? (
                 <>
-                  Sesión estimada de <strong>~{estMinutes} min</strong> (
-                  {dueCount} de repaso programado · {newCount}{" "}
-                  {newCount === 1 ? "nueva" : "nuevas"}).{" "}
+                  Sesión estimada de <strong>~{estMinutes} min</strong> solo con
+                  tarjetas que ya estudiaste
+                  {weakDueCount > 0 ? (
+                    <>
+                      {" "}
+                      ({weakDueCount}{" "}
+                      {weakDueCount === 1 ? "punto débil" : "puntos débiles"} ·{" "}
+                      {scheduledDueCount}{" "}
+                      {scheduledDueCount === 1 ? "programado" : "programados"})
+                    </>
+                  ) : null}
+                  .{" "}
                   {syncActive
                     ? "Sincronización anónima activa entre tus dispositivos."
                     : "Guardado localmente en este navegador."}
                 </>
+              ) : totalSeenCards === 0 ? (
+                "Abre un tema, lee el resumen y practica sus tarjetas para ir añadiéndolas automáticamente a tu rutina diaria FSRS."
               ) : (
-                "Todas tus tarjetas evaluadas están consolidadas por hoy. Puedes repasar cualquier tema o volver mañana."
+                "Todas las tarjetas que ya estudiaste están consolidadas por hoy. Abre otro tema para añadir más tarjetas a tu rutina o vuelve mañana."
               )}
             </p>
           </div>
@@ -324,19 +369,25 @@ export function StudyDashboard({
                         Cobertura: {metrics.seenCount}/{metrics.totalCards}{" "}
                         tarjetas
                       </span>
-                      {metrics.dueCount > 0 ? (
-                        <span className="font-semibold text-red-600">
-                          {metrics.dueCount} para repasar
-                        </span>
-                      ) : metrics.newCount > 0 ? (
-                        <span className="font-semibold text-indigo-700">
-                          {metrics.newCount} nuevas
-                        </span>
-                      ) : (
-                        <span className="font-semibold text-emerald-700">
-                          Al día
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {metrics.dueCount > 0 && (
+                          <span className="font-semibold text-red-600">
+                            {metrics.dueCount}{" "}
+                            {metrics.dueCount === 1 ? "repaso hoy" : "repasos hoy"}
+                          </span>
+                        )}
+                        {metrics.newCount > 0 && (
+                          <span className="font-semibold text-indigo-700">
+                            {metrics.newCount}{" "}
+                            {metrics.newCount === 1 ? "nueva" : "nuevas"}
+                          </span>
+                        )}
+                        {metrics.dueCount === 0 && metrics.newCount === 0 && (
+                          <span className="font-semibold text-emerald-700">
+                            Al día
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -445,6 +496,41 @@ export function StudyDashboard({
             aquí con acceso directo a la teoría y un botón para generar más
             preguntas de refuerzo.
           </p>
+        )}
+
+        {communityHardest.length > 0 && (
+          <div className="mt-4 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-amber-700" />
+                <div>
+                  <h4 className="text-xs font-bold text-amber-950">
+                    Preguntas más exigentes para la clase (
+                    {communityHardest.length})
+                  </h4>
+                  <p className="text-[11px] text-amber-900/80">
+                    Las preguntas con mayor porcentaje de fallos o marcadas como
+                    «Difícil» por el grupo.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onStartHardestCards(
+                    communityHardest.map(({ topic, card }) => ({
+                      topic,
+                      card,
+                    })),
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-amber-700"
+              >
+                <Brain className="h-3.5 w-3.5" />
+                <span>Practicar las más difíciles</span>
+              </button>
+            </div>
+          </div>
         )}
       </section>
 

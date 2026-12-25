@@ -4,7 +4,11 @@ export type StudyDiagramId =
   | "cross-validation"
   | "confusion-matrix"
   | "roc-auc-interactive"
-  | "data-leakage";
+  | "data-leakage"
+  | "log-scale"
+  | "grid-vs-random-interactive"
+  | "bayesian-loop"
+  | "nested-cv";
 
 export interface StudyFormulaLine {
   label?: string;
@@ -20,11 +24,13 @@ export interface StudyFormula {
 
 export interface StudyConceptBullet {
   label: string;
+  formula?: string;
   text: string;
 }
 
 export interface StudyConcept {
   term: string;
+  formula?: string;
   detail?: string;
   bullets?: StudyConceptBullet[];
   fullWidth?: boolean;
@@ -42,6 +48,7 @@ export interface StudySection {
   intuition: string;
   keyConcepts?: StudyConcept[];
   formulas?: StudyFormula[];
+  codeBridge?: string;
   diagramId?: StudyDiagramId;
   examTraps?: StudyExamTrap[];
 }
