@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BarChart3,
@@ -18,8 +18,11 @@ import {
 } from "lucide-react";
 import { MODULES } from "@/data/modules";
 import {
+  getCardVariantIndex,
+  isCardReviewedToday,
   previewCardIntervals,
   type AnswerConfidence,
+  type GradeCardOptions,
   type StudyGrade,
   type StudyProgressStore,
 } from "@/lib/study-srs";
@@ -44,6 +47,24 @@ export interface PracticeQueueItem {
   reason?: "weak" | "due" | "new";
 }
 
+interface ResolvedMcqPayload {
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+  optionRationales?: [string, string, string, string];
+  variantNumber: number; // 0 = primary, 1+ = transfer variant
+}
+
+/** Frozen snapshot per card presentation so mid-card FSRS updates never remount or alter feedback. */
+interface FrozenCardPresentation {
+  item: PracticeQueueItem;
+  priorReps: number;
+  isFreePractice: boolean;
+  intervals: Record<StudyGrade, string>;
+  resolvedMcq: ResolvedMcqPayload | null;
+}
+
 interface TopicPracticeModalProps {
   items: PracticeQueueItem[];
   store: StudyProgressStore;
@@ -53,8 +74,12 @@ interface TopicPracticeModalProps {
   onGradeCard: (
     cardId: string,
     grade: StudyGrade,
-    confidence?: AnswerConfidence,
+    options?: GradeCardOptions,
   ) => void;
+  onRecordPretestExposure?: (cardIds: string[]) => void;
+  onResolveTheoryTarget?: (
+    item: PracticeQueueItem,
+  ) => { topic: StudyTopic; sectionId: string } | null;
   onJumpToSection: (topic: StudyTopic, sectionId: string) => void;
   onReportIssue: (target: ReportTarget) => void;
   onClose: () => void;
@@ -83,19 +108,11 @@ function shuffleOrder(length: number, avoidSameAs?: number[]): number[] {
   return arr;
 }
 
-/** Resolve which variant of an MCQ to show based on prior FSRS rep count. */
-function resolveMcqVariant(
+function resolveMcqSnapshot(
   card: StudyMcqCard,
-  priorReps: number,
+  store: StudyProgressStore,
   isPretest: boolean,
-): {
-  prompt: string;
-  options: [string, string, string, string];
-  correctIndex: 0 | 1 | 2 | 3;
-  explanation: string;
-  optionRationales?: [string, string, string, string];
-  variantNumber: number; // 0 = primary, 1+ = transfer variant
-} {
+): ResolvedMcqPayload {
   if (isPretest || !card.variants || card.variants.length === 0) {
     return {
       prompt: card.prompt,
@@ -106,8 +123,7 @@ function resolveMcqVariant(
       variantNumber: 0,
     };
   }
-  const poolSize = 1 + card.variants.length;
-  const idx = priorReps % poolSize;
+  const idx = getCardVariantIndex(store, card.id, card.variants.length);
   if (idx === 0) {
     return {
       prompt: card.prompt,
@@ -127,6 +143,33 @@ function resolveMcqVariant(
     optionRationales: v.optionRationales,
     variantNumber: idx,
   };
+}
+
+function buildFrozenDeck(
+  items: PracticeQueueItem[],
+  store: StudyProgressStore,
+  mode: "topic" | "daily" | "pretest",
+): FrozenCardPresentation[] {
+  const isPretest = mode === "pretest";
+  const ordered = isPretest ? [...items] : shuffleArray(items);
+  const now = new Date();
+
+  return ordered.map((item) => {
+    const card = item.card;
+    const priorReps = store.cards[card.id]?.reps ?? 0;
+    const isFreePractice = !isPretest && isCardReviewedToday(store, card.id, now);
+    const intervals = previewCardIntervals(store, card.id, now);
+    const resolvedMcq =
+      card.type === "mcq" ? resolveMcqSnapshot(card, store, isPretest) : null;
+
+    return {
+      item,
+      priorReps,
+      isFreePractice,
+      intervals,
+      resolvedMcq,
+    };
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -175,7 +218,7 @@ function ConfidencePicker({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Hypercorrection Banner (High-Confidence Error Alert)                       */
+/* Hypercorrection Banner (High-Confidence Error Reflection)                  */
 /* -------------------------------------------------------------------------- */
 
 function HypercorrectionCallout() {
@@ -183,33 +226,23 @@ function HypercorrectionCallout() {
     <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-100/70 px-3.5 py-2.5 text-xs text-rose-950">
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
       <p className="leading-relaxed">
-        <strong>Trampa de alta confianza (Hipercorrección):</strong> marcaste
-        «Seguro» pero fallaste. Este es el tipo de error más peligroso en
-        examen — y el que mejor se corrige al leer el porqué justo ahora. Queda
-        priorizado en tus <strong>Puntos débiles</strong>.
+        <strong>Error de alta confianza:</strong> marcaste «Seguro», pero la
+        respuesta era incorrecta. Identifica qué supuesto te llevó al error y
+        comprueba si puedes aplicar la regla en otro caso.
       </p>
     </div>
   );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Community Difficulty Distribution Bar (shown after answering)              */
+/* Community Difficulty Distribution Bar (min N = 5, shown only post-grade)   */
 /* -------------------------------------------------------------------------- */
+
+const MIN_COMMUNITY_SAMPLE = 5;
 
 function CardStatsDistribution({ stats }: { stats?: CardDifficultyStats }) {
   const total = stats?.total ?? 0;
-
-  if (total === 0) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-[11px] text-slate-500">
-        <BarChart3 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-        <span>
-          Aún no hay suficientes respuestas de la clase para esta pregunta — tu
-          valoración será la primera.
-        </span>
-      </div>
-    );
-  }
+  if (total < MIN_COMMUNITY_SAMPLE) return null;
 
   const pct = (n: number) => Math.round((n / total) * 100);
   const wrongPct = pct(stats!.wrong);
@@ -256,21 +289,19 @@ function CardStatsDistribution({ stats }: { stats?: CardDifficultyStats }) {
     },
   ];
 
-  const toughRate = Math.round(((stats!.wrong + stats!.hard) / total) * 100);
-
   return (
     <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 px-3.5 py-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <span className="inline-flex items-center gap-1.5 font-bold text-slate-700">
           <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
           <span>
-            Distribución de la clase ({total}{" "}
-            {total === 1 ? "respuesta" : "respuestas"})
+            Respuestas registradas de la clase (n = {total} intentos
+            calificados)
           </span>
         </span>
-        {total >= 3 && toughRate >= 50 && (
+        {wrongPct >= 40 && (
           <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-            Pregunta exigente ({toughRate}% fallo/difícil)
+            Alta tasa de fallo ({wrongPct} %)
           </span>
         )}
       </div>
@@ -309,7 +340,7 @@ function CardStatsDistribution({ stats }: { stats?: CardDifficultyStats }) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Single-Choice MCQ Runner (supports Concept Variants + Confidence + Pretest)*/
+/* Single-Choice MCQ Runner (frozen payload + Confidence + Adiviné + Pretest) */
 /* -------------------------------------------------------------------------- */
 
 function McqRunner({
@@ -320,10 +351,10 @@ function McqRunner({
   intervals,
   stats,
   isPretest,
+  isFreePractice,
   onAutoMiss,
   onCommitGrade,
-  onAdvanceAfterMiss,
-  onPretestNext,
+  onAdvanceUngraded,
   onOpenTheory,
   onAnswered,
   isLast,
@@ -335,10 +366,10 @@ function McqRunner({
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
   isPretest: boolean;
+  isFreePractice: boolean;
   onAutoMiss: (confidence?: AnswerConfidence) => void;
-  onCommitGrade: (grade: StudyGrade, confidence?: AnswerConfidence) => void;
-  onAdvanceAfterMiss: () => void;
-  onPretestNext: (passed: boolean) => void;
+  onCommitGrade: (grade: StudyGrade, options?: GradeCardOptions) => void;
+  onAdvanceUngraded: (passed: boolean) => void;
   onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
@@ -349,19 +380,20 @@ function McqRunner({
 
   const answered = selectedOrigIdx !== null;
   const isCorrectSelection = selectedOrigIdx === correctIndex;
+  const ungradedMode = isPretest || isFreePractice;
 
   const handlePick = (origIdx: number) => {
     if (answered) return;
     setSelectedOrigIdx(origIdx);
     onAnswered();
-    if (!isPretest && origIdx !== correctIndex) {
+    if (!ungradedMode && origIdx !== correctIndex) {
       onAutoMiss(confidence ?? undefined);
     }
   };
 
   return (
     <div className="mt-4 space-y-2.5">
-      {!answered && !isPretest && (
+      {!answered && !ungradedMode && (
         <ConfidencePicker confidence={confidence} onChange={setConfidence} />
       )}
 
@@ -425,7 +457,7 @@ function McqRunner({
 
       {answered && (
         <div className="mt-4 space-y-3">
-          {!isPretest && !isCorrectSelection && confidence === "high" && (
+          {!ungradedMode && !isCorrectSelection && confidence === "high" && (
             <HypercorrectionCallout />
           )}
 
@@ -441,10 +473,14 @@ function McqRunner({
                 {isPretest
                   ? isCorrectSelection
                     ? "¡Buen punto de partida! Ya traías esta intuición."
-                    : "Perfecto para enfocar tu lectura (no afecta a FSRS):"
-                  : isCorrectSelection
-                    ? "¡Correcto! ¿Qué tan fácil te resultó recordarlo?"
-                    : "Incorrecto — programada de nuevo para mañana (1 día):"}
+                    : "Perfecto para enfocar tu lectura (sin impacto en FSRS):"
+                  : isFreePractice
+                    ? isCorrectSelection
+                      ? "¡Correcto! (Repaso libre — ya evaluada hoy en FSRS)"
+                      : "Incorrecto (Repaso libre — sin alterar tu intervalo FSRS de hoy):"
+                    : isCorrectSelection
+                      ? "¡Correcto! ¿Cómo lo resolviste?"
+                      : `Incorrecto — próximo repaso FSRS en ${intervals[1]}:`}
               </p>
               {onOpenTheory && !isPretest && (
                 <button
@@ -462,26 +498,54 @@ function McqRunner({
             </p>
           </div>
 
-          {!isPretest && <CardStatsDistribution stats={stats} />}
+          {/* Show class stats immediately ONLY on misses (no grade-anchoring bias) */}
+          {!ungradedMode && !isCorrectSelection && (
+            <CardStatsDistribution stats={stats} />
+          )}
 
-          {isPretest ? (
+          {ungradedMode ? (
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => onPretestNext(isCorrectSelection)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                onClick={() => onAdvanceUngraded(isCorrectSelection)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
+                  isPretest
+                    ? "bg-indigo-600 hover:bg-indigo-700"
+                    : "bg-slate-900 hover:bg-slate-800"
+                }`}
               >
                 <span>
-                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                  {isLast
+                    ? isPretest
+                      ? "Ver mapa de lectura"
+                      : "Ver resultado"
+                    : "Siguiente"}
                 </span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           ) : isCorrectSelection ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 type="button"
-                onClick={() => onCommitGrade(2, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(1, {
+                    confidence: confidence ?? undefined,
+                    isGuess: true,
+                  })
+                }
+                title="Acertaste por descarte o azar: cuenta como acierto hoy pero se programa pronto sin contar como fallo"
+                className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-center transition hover:bg-slate-200"
+              >
+                <div className="text-xs font-bold text-slate-800">Adiviné</div>
+                <div className="text-[10px] text-slate-600">{intervals[1]}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onCommitGrade(2, { confidence: confidence ?? undefined })
+                }
+                title="Lo recordaste con bastante esfuerzo"
                 className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
               >
                 <div className="text-xs font-bold text-amber-900">Difícil</div>
@@ -489,7 +553,10 @@ function McqRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(3, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(3, { confidence: confidence ?? undefined })
+                }
+                title="Entendiste y recordaste la regla decisiva"
                 className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
               >
                 <div className="text-xs font-bold">Bien</div>
@@ -499,7 +566,10 @@ function McqRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(4, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(4, { confidence: confidence ?? undefined })
+                }
+                title="Podrías aplicarlo sin dudar en otro caso"
                 className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
               >
                 <div className="text-xs font-bold text-sky-900">Fácil</div>
@@ -510,7 +580,7 @@ function McqRunner({
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={onAdvanceAfterMiss}
+                onClick={() => onAdvanceUngraded(false)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
               >
                 <span>{isLast ? "Ver resultado" : "Siguiente tarjeta"}</span>
@@ -525,7 +595,7 @@ function McqRunner({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Multi-Select Runner (shuffles options + Confidence + Pretest)              */
+/* Multi-Select Runner (shuffles options + Confidence + Adiviné + Free mode)  */
 /* -------------------------------------------------------------------------- */
 
 function MultiSelectRunner({
@@ -533,10 +603,10 @@ function MultiSelectRunner({
   intervals,
   stats,
   isPretest,
+  isFreePractice,
   onAutoMiss,
   onCommitGrade,
-  onAdvanceAfterMiss,
-  onPretestNext,
+  onAdvanceUngraded,
   onOpenTheory,
   onAnswered,
   isLast,
@@ -545,10 +615,10 @@ function MultiSelectRunner({
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
   isPretest: boolean;
+  isFreePractice: boolean;
   onAutoMiss: (confidence?: AnswerConfidence) => void;
-  onCommitGrade: (grade: StudyGrade, confidence?: AnswerConfidence) => void;
-  onAdvanceAfterMiss: () => void;
-  onPretestNext: (passed: boolean) => void;
+  onCommitGrade: (grade: StudyGrade, options?: GradeCardOptions) => void;
+  onAdvanceUngraded: (passed: boolean) => void;
   onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
@@ -560,6 +630,7 @@ function MultiSelectRunner({
   const [selected, setSelected] = useState<Set<number>>(() => new Set());
   const [submitted, setSubmitted] = useState(false);
 
+  const ungradedMode = isPretest || isFreePractice;
   const correctSet = useMemo(
     () => new Set(card.correctIndices),
     [card.correctIndices],
@@ -587,14 +658,14 @@ function MultiSelectRunner({
     const exact =
       selected.size === correctSet.size &&
       Array.from(correctSet).every((i) => selected.has(i));
-    if (!isPretest && !exact) {
+    if (!ungradedMode && !exact) {
       onAutoMiss(confidence ?? undefined);
     }
   };
 
   return (
     <div className="mt-4 space-y-3">
-      {!submitted && !isPretest && (
+      {!submitted && !ungradedMode && (
         <ConfidencePicker confidence={confidence} onChange={setConfidence} />
       )}
 
@@ -701,7 +772,7 @@ function MultiSelectRunner({
         </div>
       ) : (
         <div className="space-y-3 pt-1">
-          {!isPretest && !isExactMatch && confidence === "high" && (
+          {!ungradedMode && !isExactMatch && confidence === "high" && (
             <HypercorrectionCallout />
           )}
 
@@ -717,10 +788,14 @@ function MultiSelectRunner({
                 {isPretest
                   ? isExactMatch
                     ? "¡Exacto! Ya dominabas estos puntos clave."
-                    : "Buen aviso para tu lectura (no afecta a FSRS):"
-                  : isExactMatch
-                    ? "¡Exacto! ¿Qué tan fácil te resultó recordarlo?"
-                    : "Incompleto o con errores — programada para mañana (1 día):"}
+                    : "Buen aviso para tu lectura (sin impacto en FSRS):"
+                  : isFreePractice
+                    ? isExactMatch
+                      ? "¡Exacto! (Repaso libre — ya evaluada hoy en FSRS)"
+                      : "Con errores (Repaso libre — sin alterar tu intervalo FSRS de hoy):"
+                    : isExactMatch
+                      ? "¡Exacto! ¿Cómo lo resolviste?"
+                      : `Incompleto o con errores — próximo repaso FSRS en ${intervals[1]}:`}
               </p>
               {onOpenTheory && !isPretest && (
                 <button
@@ -738,26 +813,51 @@ function MultiSelectRunner({
             </p>
           </div>
 
-          {!isPretest && <CardStatsDistribution stats={stats} />}
+          {!ungradedMode && !isExactMatch && (
+            <CardStatsDistribution stats={stats} />
+          )}
 
-          {isPretest ? (
+          {ungradedMode ? (
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => onPretestNext(isExactMatch)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                onClick={() => onAdvanceUngraded(isExactMatch)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
+                  isPretest
+                    ? "bg-indigo-600 hover:bg-indigo-700"
+                    : "bg-slate-900 hover:bg-slate-800"
+                }`}
               >
                 <span>
-                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                  {isLast
+                    ? isPretest
+                      ? "Ver mapa de lectura"
+                      : "Ver resultado"
+                    : "Siguiente"}
                 </span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           ) : isExactMatch ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 type="button"
-                onClick={() => onCommitGrade(2, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(1, {
+                    confidence: confidence ?? undefined,
+                    isGuess: true,
+                  })
+                }
+                className="rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-center transition hover:bg-slate-200"
+              >
+                <div className="text-xs font-bold text-slate-800">Adiviné</div>
+                <div className="text-[10px] text-slate-600">{intervals[1]}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onCommitGrade(2, { confidence: confidence ?? undefined })
+                }
                 className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-center transition hover:bg-amber-100"
               >
                 <div className="text-xs font-bold text-amber-900">Difícil</div>
@@ -765,7 +865,9 @@ function MultiSelectRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(3, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(3, { confidence: confidence ?? undefined })
+                }
                 className="rounded-xl bg-emerald-600 px-3 py-2.5 text-center text-white transition hover:bg-emerald-700"
               >
                 <div className="text-xs font-bold">Bien</div>
@@ -775,7 +877,9 @@ function MultiSelectRunner({
               </button>
               <button
                 type="button"
-                onClick={() => onCommitGrade(4, confidence ?? undefined)}
+                onClick={() =>
+                  onCommitGrade(4, { confidence: confidence ?? undefined })
+                }
                 className="rounded-xl border border-sky-300 bg-sky-50 px-3 py-2.5 text-center transition hover:bg-sky-100"
               >
                 <div className="text-xs font-bold text-sky-900">Fácil</div>
@@ -786,7 +890,7 @@ function MultiSelectRunner({
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={onAdvanceAfterMiss}
+                onClick={() => onAdvanceUngraded(false)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
               >
                 <span>{isLast ? "Ver resultado" : "Siguiente tarjeta"}</span>
@@ -801,7 +905,7 @@ function MultiSelectRunner({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Match Card Runner (shuffles both columns + Pretest support)                */
+/* Match Card Runner (objectively constrained grades by first-attempt errors) */
 /* -------------------------------------------------------------------------- */
 
 function MatchCardRunner({
@@ -809,8 +913,10 @@ function MatchCardRunner({
   intervals,
   stats,
   isPretest,
+  isFreePractice,
+  onAutoMiss,
   onCommitGrade,
-  onPretestNext,
+  onAdvanceUngraded,
   onOpenTheory,
   onAnswered,
   isLast,
@@ -819,8 +925,10 @@ function MatchCardRunner({
   intervals: Record<StudyGrade, string>;
   stats?: CardDifficultyStats;
   isPretest: boolean;
+  isFreePractice: boolean;
+  onAutoMiss: () => void;
   onCommitGrade: (grade: StudyGrade) => void;
-  onPretestNext: (passed: boolean) => void;
+  onAdvanceUngraded: (passed: boolean) => void;
   onOpenTheory?: () => void;
   onAnswered: () => void;
   isLast: boolean;
@@ -838,6 +946,9 @@ function MatchCardRunner({
     right: number;
   } | null>(null);
   const [mistakes, setMistakes] = useState<number>(0);
+  const autoMissedRef = useRef(false);
+
+  const ungradedMode = isPretest || isFreePractice;
 
   const attemptPair = (leftOrigIdx: number, rightOrigIdx: number) => {
     if (leftOrigIdx === rightOrigIdx) {
@@ -846,6 +957,10 @@ function MatchCardRunner({
         next.add(leftOrigIdx);
         if (next.size === card.pairs.length) {
           onAnswered();
+          if (!ungradedMode && mistakes >= 2 && !autoMissedRef.current) {
+            autoMissedRef.current = true;
+            onAutoMiss();
+          }
         }
         return next;
       });
@@ -882,8 +997,9 @@ function MatchCardRunner({
   };
 
   const allMatched = matched.size === card.pairs.length;
-  const recommendedGrade: StudyGrade =
-    mistakes === 0 ? 3 : mistakes === 1 ? 2 : 1;
+  // Objective grading constraints: 0 mistakes -> Bien/Fácil; 1 mistake -> Otra vez/Difícil; ≥2 -> auto Otra vez
+  const allowedGrades: StudyGrade[] =
+    mistakes === 0 ? [3, 4] : mistakes === 1 ? [1, 2] : [];
 
   return (
     <div className="mt-4 space-y-4">
@@ -984,14 +1100,16 @@ function MatchCardRunner({
             className={`rounded-xl border p-3.5 text-xs sm:text-sm ${
               mistakes === 0
                 ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
-                : "border-amber-200 bg-amber-50/70 text-amber-950"
+                : mistakes === 1
+                  ? "border-amber-200 bg-amber-50/70 text-amber-950"
+                  : "border-rose-200 bg-rose-50/70 text-rose-950"
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>
                 {mistakes === 0
-                  ? "¡Todos emparejados a la primera!"
-                  : `¡Completado con ${mistakes} ${mistakes === 1 ? "fallo" : "fallos"}!`}
+                  ? "¡Todos emparejados sin fallos!"
+                  : `Completado con ${mistakes} ${mistakes === 1 ? "fallo" : "fallos"}`}
               </strong>
               {onOpenTheory && !isPretest && (
                 <button
@@ -1007,65 +1125,73 @@ function MatchCardRunner({
             <p className="mt-1">
               {isPretest
                 ? "Ahora ya reconoces el vocabulario clave antes de entrar a los apartados."
-                : "Califica qué tan seguro te sentiste para que FSRS programe el próximo repaso de este bloque."}
+                : isFreePractice
+                  ? "Repaso libre completado (no altera tu intervalo FSRS de hoy)."
+                  : mistakes >= 2
+                    ? `Con 2 o más fallos el bloque vuelve automáticamente en ${intervals[1]} para reforzar estas asociaciones.`
+                    : "Elige el ritmo de repaso FSRS según tu seguridad:"}
             </p>
           </div>
 
-          {!isPretest && <CardStatsDistribution stats={stats} />}
+          {!ungradedMode && mistakes >= 2 && (
+            <CardStatsDistribution stats={stats} />
+          )}
 
-          {isPretest ? (
+          {ungradedMode || mistakes >= 2 ? (
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => onPretestNext(mistakes <= 1)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                onClick={() => onAdvanceUngraded(mistakes === 0)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white transition ${
+                  isPretest
+                    ? "bg-indigo-600 hover:bg-indigo-700"
+                    : "bg-slate-900 hover:bg-slate-800"
+                }`}
               >
                 <span>
-                  {isLast ? "Ver mapa de lectura" : "Siguiente pregunta"}
+                  {isLast
+                    ? isPretest
+                      ? "Ver mapa de lectura"
+                      : "Ver resultado"
+                    : "Siguiente"}
                 </span>
                 <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {(
-                [
-                  [
-                    1,
-                    "Otra vez",
-                    "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100",
-                  ],
-                  [
-                    2,
-                    "Difícil",
-                    "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
-                  ],
-                  [
-                    3,
-                    "Bien",
-                    "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100",
-                  ],
-                  [
-                    4,
-                    "Fácil",
-                    "border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100",
-                  ],
-                ] as const
-              ).map(([grade, label, style]) => {
-                const isRec = grade === recommendedGrade;
+            <div className="grid grid-cols-2 gap-2">
+              {allowedGrades.map((grade) => {
+                const cfg: Record<StudyGrade, { label: string; style: string }> =
+                  {
+                    1: {
+                      label: "Otra vez",
+                      style:
+                        "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100",
+                    },
+                    2: {
+                      label: "Difícil",
+                      style:
+                        "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100",
+                    },
+                    3: {
+                      label: "Bien",
+                      style:
+                        "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700",
+                    },
+                    4: {
+                      label: "Fácil",
+                      style:
+                        "border-sky-300 bg-sky-50 text-sky-900 hover:bg-sky-100",
+                    },
+                  };
                 return (
                   <button
                     key={grade}
                     type="button"
                     onClick={() => onCommitGrade(grade)}
-                    className={`rounded-xl border px-3 py-2.5 text-center transition ${style} ${
-                      isRec ? "ring-2 ring-slate-900/20" : ""
-                    }`}
+                    className={`rounded-xl border px-3 py-2.5 text-center transition ${cfg[grade].style}`}
                   >
-                    <div className="text-xs font-bold">
-                      {label}
-                      {isRec ? " ★" : ""}
-                    </div>
+                    <div className="text-xs font-bold">{cfg[grade].label}</div>
                     <div className="text-[10px] opacity-80">
                       {intervals[grade]}
                     </div>
@@ -1091,20 +1217,27 @@ export function TopicPracticeModal({
   mode,
   title,
   onGradeCard,
+  onRecordPretestExposure,
+  onResolveTheoryTarget,
   onJumpToSection,
   onReportIssue,
   onClose,
 }: TopicPracticeModalProps) {
   const isPretest = mode === "pretest";
-  // Keep pretest order clean (2 core MCQs then glossary), shuffle real practice sessions
-  const [deck, setDeck] = useState<PracticeQueueItem[]>(() =>
-    isPretest ? [...items] : shuffleArray(items),
+
+  // Freeze presentation snapshots once per session / restart so mid-card FSRS updates never remount the runner
+  const [deck, setDeck] = useState<FrozenCardPresentation[]>(() =>
+    buildFrozenDeck(items, store, mode),
   );
   const [runNonce, setRunNonce] = useState(0);
   const [index, setIndex] = useState(0);
   const [answeredCurrent, setAnsweredCurrent] = useState(false);
-  const [results, setResults] = useState<Record<string, StudyGrade>>({});
+  // Session outcome: "pass" (includes guessed right), "miss"
+  const [sessionOutcomes, setSessionOutcomes] = useState<
+    Record<string, "pass" | "miss">
+  >({});
   const [finished, setFinished] = useState(false);
+  const exposedPretestIdsRef = useRef<Set<string>>(new Set());
 
   // Lock background scroll & support Escape key
   useEffect(() => {
@@ -1120,32 +1253,43 @@ export function TopicPracticeModal({
     };
   }, [onClose]);
 
-  const currentItem = deck[index];
+  const currentPres = deck[index];
+  const currentItem = currentPres?.item;
   const currentCard = currentItem?.card;
 
-  const intervals = useMemo(() => {
-    if (!currentCard) return null;
-    return previewCardIntervals(store, currentCard.id);
-  }, [store, currentCard]);
+  // Track which cards were actually seen in pretest so we record exact exposure
+  useEffect(() => {
+    if (isPretest && currentCard) {
+      exposedPretestIdsRef.current.add(currentCard.id);
+    }
+  }, [isPretest, currentCard]);
 
-  // Resolve active Concept Variant for MCQ cards based on prior FSRS reps
-  const priorReps = currentCard ? (store.cards[currentCard.id]?.reps ?? 0) : 0;
-  const resolvedMcq = useMemo(() => {
-    if (!currentCard || currentCard.type !== "mcq") return null;
-    return resolveMcqVariant(currentCard, priorReps, isPretest);
-  }, [currentCard, priorReps, isPretest]);
+  const flushPretestExposure = () => {
+    if (!isPretest || !onRecordPretestExposure) return;
+    const ids = Array.from(exposedPretestIdsRef.current);
+    if (ids.length > 0) {
+      onRecordPretestExposure(ids);
+      exposedPretestIdsRef.current.clear();
+    }
+  };
+
+  const handleClose = () => {
+    flushPretestExposure();
+    onClose();
+  };
 
   const handleRestart = () => {
-    setDeck(isPretest ? [...items] : shuffleArray(items));
+    setDeck(buildFrozenDeck(items, store, mode));
     setRunNonce((n) => n + 1);
     setIndex(0);
     setAnsweredCurrent(false);
-    setResults({});
+    setSessionOutcomes({});
     setFinished(false);
   };
 
   const advance = () => {
     if (index + 1 >= deck.length) {
+      flushPretestExposure();
       setFinished(true);
     } else {
       setIndex((i) => i + 1);
@@ -1154,35 +1298,58 @@ export function TopicPracticeModal({
   };
 
   const handleAutoMiss = (confidence?: AnswerConfidence) => {
-    if (!currentCard || isPretest) return;
-    onGradeCard(currentCard.id, 1, confidence);
-    setResults((prev) => ({ ...prev, [currentCard.id]: 1 }));
+    if (!currentCard || !currentPres || isPretest || currentPres.isFreePractice) {
+      return;
+    }
+    onGradeCard(currentCard.id, 1, { confidence });
+    setSessionOutcomes((prev) => ({ ...prev, [currentCard.id]: "miss" }));
   };
 
-  const handleCommitGrade = (
-    grade: StudyGrade,
-    confidence?: AnswerConfidence,
-  ) => {
-    if (!currentCard || isPretest) return;
-    onGradeCard(currentCard.id, grade, confidence);
-    setResults((prev) => ({ ...prev, [currentCard.id]: grade }));
+  const handleCommitGrade = (grade: StudyGrade, options?: GradeCardOptions) => {
+    if (!currentCard || !currentPres || isPretest || currentPres.isFreePractice) {
+      return;
+    }
+    onGradeCard(currentCard.id, grade, options);
+    const passed = grade >= 2 || Boolean(options?.isGuess);
+    setSessionOutcomes((prev) => ({
+      ...prev,
+      [currentCard.id]: passed ? "pass" : "miss",
+    }));
     advance();
   };
 
-  const handlePretestNext = (passed: boolean) => {
-    if (!currentCard) return;
-    setResults((prev) => ({ ...prev, [currentCard.id]: passed ? 3 : 1 }));
+  const handleAdvanceUngraded = (passed: boolean) => {
+    if (currentCard) {
+      setSessionOutcomes((prev) => ({
+        ...prev,
+        [currentCard.id]: prev[currentCard.id] ?? (passed ? "pass" : "miss"),
+      }));
+    }
     advance();
   };
 
-  const passedCount = Object.values(results).filter((g) => g >= 2).length;
-  const missedItems = deck.filter((item) => results[item.card.id] === 1);
+  const resolveTheory = (item: PracticeQueueItem) => {
+    if (item.topic) return { topic: item.topic, sectionId: item.card.sectionId };
+    return onResolveTheoryTarget ? onResolveTheoryTarget(item) : null;
+  };
+
+  const passedCount = Object.values(sessionOutcomes).filter(
+    (v) => v === "pass",
+  ).length;
+  const missedPresentations = deck.filter(
+    (p) => sessionOutcomes[p.item.card.id] === "miss",
+  );
+  const allFreePractice =
+    !isPretest && deck.length > 0 && deck.every((p) => p.isFreePractice);
+
   const progressPct =
     deck.length === 0
       ? 100
       : finished
         ? 100
         : Math.round(((index + (answeredCurrent ? 1 : 0)) / deck.length) * 100);
+
+  const currentTheoryTarget = currentItem ? resolveTheory(currentItem) : null;
 
   return (
     <div
@@ -1208,6 +1375,11 @@ export function TopicPracticeModal({
                 Sin impacto en FSRS
               </span>
             )}
+            {!isPretest && currentPres?.isFreePractice && !finished && (
+              <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700 sm:inline">
+                Repaso libre · ya evaluada hoy
+              </span>
+            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
@@ -1218,7 +1390,7 @@ export function TopicPracticeModal({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
             >
               <X className="h-3.5 w-3.5" />
@@ -1249,14 +1421,16 @@ export function TopicPracticeModal({
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
                     {isPretest
                       ? "Diagnóstico previo completado · Sin impacto en FSRS"
-                      : "Sesión guardada en FSRS"}
+                      : allFreePractice
+                        ? "Repaso libre completado · Sin modificar FSRS de hoy"
+                        : "Sesión guardada en FSRS"}
                   </p>
                   <h3 className="mt-1 text-2xl font-bold text-slate-950">
                     {deck.length === 0
                       ? "No hay tarjetas en esta cola"
                       : isPretest
                         ? `Aciertos previos: ${passedCount} / ${deck.length}`
-                        : `Superadas: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
+                        : `Aciertos: ${passedCount} / ${deck.length} (${Math.round((passedCount / Math.max(1, deck.length)) * 100)} %)`}
                   </h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1265,14 +1439,15 @@ export function TopicPracticeModal({
                       type="button"
                       onClick={handleRestart}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                      title="Repite las preguntas en modo repaso libre (no altera los intervalos FSRS ya guardados hoy)"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      <span>Practicar de nuevo</span>
+                      <span>Repaso libre</span>
                     </button>
                   )}
                   <button
                     type="button"
-                    onClick={onClose}
+                    onClick={handleClose}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                   >
                     <span>
@@ -1282,7 +1457,7 @@ export function TopicPracticeModal({
                 </div>
               </div>
 
-              {missedItems.length > 0 ? (
+              {missedPresentations.length > 0 ? (
                 <div className="mt-6">
                   <p
                     className={`mb-2.5 text-xs font-bold uppercase tracking-wide ${
@@ -1290,49 +1465,60 @@ export function TopicPracticeModal({
                     }`}
                   >
                     {isPretest
-                      ? `Apartados recomendados para prestar especial atención (${missedItems.length})`
-                      : `Programadas para mañana (${missedItems.length})`}
+                      ? `Apartados recomendados para prestar especial atención (${missedPresentations.length})`
+                      : `Para reforzar (${missedPresentations.length})`}
                   </p>
                   <div className="space-y-2">
-                    {missedItems.map(({ topic, card }) => (
-                      <div
-                        key={card.id}
-                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
-                          isPretest
-                            ? "border-indigo-200 bg-indigo-50/50"
-                            : "border-rose-200 bg-rose-50/50"
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <span className="font-bold text-slate-900">
-                            {card.topic}
-                          </span>
-                          <p className="mt-0.5 text-slate-600">{card.prompt}</p>
+                    {missedPresentations.map((pres) => {
+                      const target = resolveTheory(pres.item);
+                      const card = pres.item.card;
+                      return (
+                        <div
+                          key={card.id}
+                          className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-xs ${
+                            isPretest
+                              ? "border-indigo-200 bg-indigo-50/50"
+                              : "border-rose-200 bg-rose-50/50"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold text-slate-900">
+                              {card.topic}
+                            </span>
+                            <p className="mt-0.5 text-slate-600">
+                              {pres.resolvedMcq?.prompt ?? card.prompt}
+                            </p>
+                          </div>
+                          {target && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                flushPretestExposure();
+                                onJumpToSection(target.topic, target.sectionId);
+                              }}
+                              className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
+                            >
+                              {isPretest ? "Ir a este apartado →" : "Ver teoría →"}
+                            </button>
+                          )}
                         </div>
-                        {topic && (
-                          <button
-                            type="button"
-                            onClick={() => onJumpToSection(topic, card.sectionId)}
-                            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
-                          >
-                            {isPretest ? "Ir a este apartado →" : "Ver teoría →"}
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               ) : deck.length > 0 ? (
                 <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
                   {isPretest
-                    ? "¡Excelente base previa! Haz un repaso rápido del resumen para afianzar los matices y luego pasa a practicar el banco completo para registrarlo en FSRS."
-                    : "¡Excelente! FSRS ha actualizado los próximos intervalos de repaso y tu porcentaje de dominio."}
+                    ? "¡Buena base previa! Haz una lectura rápida para afianzar los matices y luego practica el banco completo para registrarlo en FSRS."
+                    : allFreePractice
+                      ? "¡Muy bien! Este repaso libre refuerza el recuerdo sin distorsionar tus intervalos FSRS de hoy."
+                      : "¡Excelente! FSRS ha actualizado los próximos intervalos de repaso y tu pronóstico de recuerdo."}
                 </p>
               ) : null}
             </div>
-          ) : currentCard && intervals ? (
+          ) : currentCard && currentPres ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-7">
-              {/* Card Badges + Subtle Report Button */}
+              {/* Card Badges + Subtle Report Button (NO semantic card.topic spoiler before answering!) */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
@@ -1356,13 +1542,19 @@ export function TopicPracticeModal({
                           : "Selección múltiple"
                         : "Emparejar"}
                   </span>
-                  {resolvedMcq && resolvedMcq.variantNumber > 0 && (
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900"
-                      title="Escenario distinto sobre el mismo concepto FSRS para comprobar transferencia real"
-                    >
-                      <AlertTriangle className="h-2.5 w-2.5" />
-                      Variante de transferencia · Repaso #{priorReps + 1}
+                  {currentPres.resolvedMcq &&
+                    currentPres.resolvedMcq.variantNumber > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-900"
+                        title="Escenario distinto sobre el mismo concepto FSRS para comprobar transferencia real"
+                      >
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        Variante de transferencia
+                      </span>
+                    )}
+                  {currentPres.isFreePractice && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 sm:hidden">
+                      Repaso libre
                     </span>
                   )}
                   {mode === "daily" &&
@@ -1378,9 +1570,12 @@ export function TopicPracticeModal({
                       Punto débil
                     </span>
                   )}
-                  <span className="text-xs font-medium text-slate-500">
-                    {currentCard.topic}
-                  </span>
+                  {/* Reveal semantic topic title ONLY AFTER answering to avoid answer spoilers */}
+                  {answeredCurrent && (
+                    <span className="text-xs font-medium text-slate-500">
+                      {currentCard.topic}
+                    </span>
+                  )}
                 </div>
 
                 <button
@@ -1396,7 +1591,8 @@ export function TopicPracticeModal({
                         currentItem.pack?.title ??
                         "Pack",
                       cardId: currentCard.id,
-                      cardPrompt: resolvedMcq?.prompt ?? currentCard.prompt,
+                      cardPrompt:
+                        currentPres.resolvedMcq?.prompt ?? currentCard.prompt,
                     })
                   }
                   className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-slate-400 transition hover:bg-amber-50 hover:text-amber-700"
@@ -1409,30 +1605,32 @@ export function TopicPracticeModal({
 
               {/* Prompt */}
               <h2 className="mt-4 text-base font-bold leading-snug text-slate-950 sm:text-xl">
-                {resolvedMcq ? resolvedMcq.prompt : currentCard.prompt}
+                {currentPres.resolvedMcq
+                  ? currentPres.resolvedMcq.prompt
+                  : currentCard.prompt}
               </h2>
 
               {/* Single-Choice MCQ */}
-              {currentCard.type === "mcq" && resolvedMcq && (
+              {currentCard.type === "mcq" && currentPres.resolvedMcq && (
                 <McqRunner
-                  key={`${currentCard.id}-${resolvedMcq.variantNumber}-${runNonce}`}
-                  options={resolvedMcq.options}
-                  correctIndex={resolvedMcq.correctIndex}
-                  explanation={resolvedMcq.explanation}
-                  optionRationales={resolvedMcq.optionRationales}
-                  intervals={intervals}
+                  key={`${currentCard.id}-${index}-${runNonce}`}
+                  options={currentPres.resolvedMcq.options}
+                  correctIndex={currentPres.resolvedMcq.correctIndex}
+                  explanation={currentPres.resolvedMcq.explanation}
+                  optionRationales={currentPres.resolvedMcq.optionRationales}
+                  intervals={currentPres.intervals}
                   stats={cardStats[currentCard.id]}
                   isPretest={isPretest}
+                  isFreePractice={currentPres.isFreePractice}
                   onAutoMiss={handleAutoMiss}
                   onCommitGrade={handleCommitGrade}
-                  onAdvanceAfterMiss={advance}
-                  onPretestNext={handlePretestNext}
+                  onAdvanceUngraded={handleAdvanceUngraded}
                   onOpenTheory={
-                    currentItem.topic
+                    currentTheoryTarget
                       ? () =>
                           onJumpToSection(
-                            currentItem.topic!,
-                            currentCard.sectionId,
+                            currentTheoryTarget.topic,
+                            currentTheoryTarget.sectionId,
                           )
                       : undefined
                   }
@@ -1444,21 +1642,21 @@ export function TopicPracticeModal({
               {/* Multi-Select Card */}
               {currentCard.type === "multi" && (
                 <MultiSelectRunner
-                  key={`${currentCard.id}-${runNonce}`}
+                  key={`${currentCard.id}-${index}-${runNonce}`}
                   card={currentCard}
-                  intervals={intervals}
+                  intervals={currentPres.intervals}
                   stats={cardStats[currentCard.id]}
                   isPretest={isPretest}
+                  isFreePractice={currentPres.isFreePractice}
                   onAutoMiss={handleAutoMiss}
                   onCommitGrade={handleCommitGrade}
-                  onAdvanceAfterMiss={advance}
-                  onPretestNext={handlePretestNext}
+                  onAdvanceUngraded={handleAdvanceUngraded}
                   onOpenTheory={
-                    currentItem.topic
+                    currentTheoryTarget
                       ? () =>
                           onJumpToSection(
-                            currentItem.topic!,
-                            currentCard.sectionId,
+                            currentTheoryTarget.topic,
+                            currentTheoryTarget.sectionId,
                           )
                       : undefined
                   }
@@ -1470,19 +1668,21 @@ export function TopicPracticeModal({
               {/* Match Card */}
               {currentCard.type === "match" && (
                 <MatchCardRunner
-                  key={`${currentCard.id}-${runNonce}`}
+                  key={`${currentCard.id}-${index}-${runNonce}`}
                   card={currentCard}
-                  intervals={intervals}
+                  intervals={currentPres.intervals}
                   stats={cardStats[currentCard.id]}
                   isPretest={isPretest}
-                  onCommitGrade={handleCommitGrade}
-                  onPretestNext={handlePretestNext}
+                  isFreePractice={currentPres.isFreePractice}
+                  onAutoMiss={() => handleAutoMiss()}
+                  onCommitGrade={(g) => handleCommitGrade(g)}
+                  onAdvanceUngraded={handleAdvanceUngraded}
                   onOpenTheory={
-                    currentItem.topic
+                    currentTheoryTarget
                       ? () =>
                           onJumpToSection(
-                            currentItem.topic!,
-                            currentCard.sectionId,
+                            currentTheoryTarget.topic,
+                            currentTheoryTarget.sectionId,
                           )
                       : undefined
                   }

@@ -659,11 +659,11 @@ function DataLeakageVisual() {
           </span>
           <span className="text-slate-400">→</span>
           <span className="rounded-lg bg-indigo-100 px-2.5 py-1.5 text-indigo-900">
-            3. fit() escalador / SMOTE solo en Train
+            3. fit() escalador en Train (y SMOTE solo en Train)
           </span>
           <span className="text-slate-400">→</span>
           <span className="rounded-lg bg-sky-100 px-2.5 py-1.5 text-sky-900">
-            4. transform() en Val y Test
+            4. transform() escalador en Val y Test (sin remuestrear)
           </span>
         </div>
       </div>
@@ -1133,13 +1133,14 @@ function MlLineageTriadVisual() {
         </div>
         <div className="rounded-xl border border-violet-200 bg-white p-3">
           <div className="text-[10px] font-bold uppercase text-violet-700">
-            3. Configuración y Entorno
+            3. Modelo
           </div>
           <div className="mt-0.5 text-xs font-bold text-slate-900">
-            YAML + Semillas + Libs
+            ID único + Metadatos
           </div>
           <p className="mt-1 text-[11px] text-slate-600">
-            Hiperparámetros, umbrales, versiones de librerías y hardware.
+            Artefacto versionado acompañado de configuración (YAML), semillas y
+            entorno del run.
           </p>
         </div>
       </div>

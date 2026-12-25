@@ -186,11 +186,11 @@ function ClassificationMetricsExamplesModal({
             <strong>Precision</strong> y <strong>Recall</strong>, pregúntate qué
             error duele más en ese negocio:{" "}
             <span className="font-semibold text-amber-900">
-              ¿molestar a un negativo inocente (FP → sube Precision)
+              ¿evitar falsas alarmas sobre negativos (FP) → prioriza Precision
             </span>{" "}
             o{" "}
             <span className="font-semibold text-rose-900">
-              ¿dejar escapar un positivo real (FN → sube Recall)
+              ¿evitar dejar escapar positivos reales (FN) → prioriza Recall
             </span>
             ?
           </div>

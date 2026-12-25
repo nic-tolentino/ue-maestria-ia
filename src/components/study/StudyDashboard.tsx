@@ -55,11 +55,11 @@ interface StudyDashboardProps {
 
 function statusPillClass(status: MasteryStatus): string {
   switch (status) {
-    case "Dominado":
+    case "Sólido":
       return "bg-emerald-100 text-emerald-800 border-emerald-200";
-    case "Consolidando":
+    case "En progreso":
       return "bg-sky-100 text-sky-800 border-sky-200";
-    case "Aprendiendo":
+    case "Inicial":
       return "bg-amber-100 text-amber-900 border-amber-200";
     default:
       return "bg-slate-100 text-slate-500 border-slate-200";
@@ -98,16 +98,16 @@ export function StudyDashboard({
   ).length;
   const estMinutes = Math.max(1, Math.ceil(dailyQueue.length * 0.4));
 
-  const weakSpots = getWeakSpots(STUDY_TOPICS, store, now);
+  const weakSpots = getWeakSpots(STUDY_TOPICS, store, now, STUDY_PACKS);
 
-  // Community hardest cards: cards with >= 2 responses and >= 40% wrong+hard
+  // Community highest-failure cards: require >= 5 recorded attempts & >= 35% failure rate (separate from Hard)
   const communityHardest = STUDY_TOPICS.flatMap((topic) =>
     topic.cards.map((card) => {
       const s = cardStats[card.id];
-      if (!s || s.total < 2) return null;
-      const toughRate = (s.wrong + s.hard) / s.total;
-      if (toughRate < 0.4) return null;
-      return { topic, card, stats: s, toughRate };
+      if (!s || s.total < 5) return null;
+      const failRate = s.wrong / s.total;
+      if (failRate < 0.35) return null;
+      return { topic, card, stats: s, failRate };
     }),
   )
     .filter(
@@ -117,10 +117,10 @@ export function StudyDashboard({
         topic: StudyTopic;
         card: StudyCard;
         stats: CardStatsMap[string];
-        toughRate: number;
+        failRate: number;
       } => Boolean(item),
     )
-    .sort((a, b) => b.toughRate - a.toughRate || b.stats.wrong - a.stats.wrong)
+    .sort((a, b) => b.failRate - a.failRate || b.stats.wrong - a.stats.wrong)
     .slice(0, 10);
 
   const recentTopics = store.recentTopics
@@ -300,11 +300,11 @@ export function StudyDashboard({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-bold text-slate-950">
-              Dominio por asignatura · 1º Semestre
+              Recuerdo estimado en el examen · 1º Semestre
             </h3>
             <p className="text-xs text-slate-500">
-              Combina cobertura, estabilidad a largo plazo (FSRS) y decaimiento
-              natural de la memoria.
+              Estimación FSRS si no vuelves a repasar (las tarjetas sin evaluar
+              cuentan como 0 %).
             </p>
           </div>
           <button
@@ -369,17 +369,20 @@ export function StudyDashboard({
                 {hasTopics ? (
                   <div className="mt-3 w-full">
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-700">
-                        Dominio base (Core)
+                      <span
+                        className="font-semibold text-slate-700"
+                        title="Estimación si no vuelves a repasar. Las tarjetas sin evaluar cuentan como 0."
+                      >
+                        Recuerdo en examen (Core)
                       </span>
                       <span className="font-mono font-bold text-slate-900">
-                        {metrics.masteryPct} %
+                        {metrics.examRecallPct} %
                       </span>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
                         className="h-full rounded-full bg-indigo-600 transition-all"
-                        style={{ width: `${metrics.masteryPct}%` }}
+                        style={{ width: `${metrics.examRecallPct}%` }}
                       />
                     </div>
                     {packsSummary.unlockedCount > 0 && (
@@ -391,7 +394,7 @@ export function StudyDashboard({
                             : "packs activos"}
                         </span>
                         <span className="font-mono font-bold">
-                          {packsSummary.metrics.masteryPct} % (
+                          {packsSummary.metrics.examRecallPct} % (
                           {packsSummary.metrics.seenCount}/
                           {packsSummary.metrics.totalCards})
                         </span>
@@ -399,8 +402,9 @@ export function StudyDashboard({
                     )}
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                       <span>
-                        Cobertura: {metrics.seenCount}/{metrics.totalCards}{" "}
-                        tarjetas
+                        {metrics.seenCount > 0
+                          ? `Hoy ${metrics.todayRecallPct}% · Cobertura ${metrics.seenCount}/${metrics.totalCards}`
+                          : `Cobertura 0/${metrics.totalCards} tarjetas`}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         {metrics.dueCount > 0 && (
@@ -470,7 +474,7 @@ export function StudyDashboard({
         {weakSpots.length > 0 ? (
           <div className="space-y-2.5">
             {weakSpots.map((spot) => {
-              const key = `${spot.topic.id}::${spot.sectionId}`;
+              const key = `${spot.topic?.id ?? spot.pack?.id ?? "spot"}::${spot.sectionId}`;
               return (
                 <div
                   key={key}
@@ -482,34 +486,36 @@ export function StudyDashboard({
                         {spot.sectionTitle}
                       </span>
                       <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-                        Dominio {spot.avgMasteryPct} % · {spot.totalMisses}{" "}
+                        Examen {spot.avgMasteryPct} % · {spot.totalMisses}{" "}
                         {spot.totalMisses === 1 ? "fallo" : "fallos"}
                       </span>
-                      {spot.highConfidenceMisses > 0 && (
+                      {spot.activeHighConfCount > 0 && (
                         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-                          {spot.highConfidenceMisses}{" "}
-                          {spot.highConfidenceMisses === 1
+                          {spot.activeHighConfCount}{" "}
+                          {spot.activeHighConfCount === 1
                             ? "error de alta confianza"
                             : "errores de alta confianza"}
                         </span>
                       )}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
-                      {spot.topic.unitTitle} · Tema {spot.topic.topicNumber} —{" "}
+                      {spot.sourceLabel} —{" "}
                       {spot.weakCards.map((w) => w.card.topic).join(", ")}
                     </p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onJumpToSection(spot.topic, spot.sectionId)
-                      }
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      Ver teoría
-                    </button>
+                    {spot.topic && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onJumpToSection(spot.topic!, spot.sectionId)
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        Ver teoría
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>

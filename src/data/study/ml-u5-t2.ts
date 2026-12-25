@@ -78,7 +78,7 @@ export const ML_U5_T2: StudyTopic = {
             "λ: una configuración concreta de hiperparámetros.",
             "Λ: espacio de búsqueda (search space) definido por el equipo.",
             "S(λ): rendimiento estimado mediante validación (no error de entrenamiento).",
-            "λ*: mejor configuración observada bajo ese espacio, presupuesto, métrica y protocolo.",
+            "λ*: mejor configuración observada dentro del subconjunto evaluado bajo ese espacio, presupuesto, métrica y protocolo.",
           ],
         },
       ],
@@ -100,7 +100,7 @@ export const ML_U5_T2: StudyTopic = {
       number: "2",
       title: "Diseño del espacio de búsqueda (Search space) y escalas",
       intuition:
-        "Un optimizador solo puede descubrir configuraciones dentro del espacio que le permites explorar. Si el rango es demasiado estrecho, excluye buenas regiones; si es demasiado amplio, desperdicia presupuesto. Además, elegir una escala lineal en lugar de logarítmica puede arruinar silenciosamente una búsqueda.",
+        "Un optimizador solo puede descubrir configuraciones dentro del espacio que le permites explorar: conviene incorporar conocimiento previo, restricciones técnicas y valores plausibles. Si el rango es demasiado estrecho, excluye buenas regiones; si es demasiado amplio, desperdicia presupuesto. Además, elegir una escala lineal en lugar de logarítmica puede arruinar silenciosamente una búsqueda.",
       diagramId: "log-scale",
       keyConcepts: [
         {
@@ -121,7 +121,7 @@ export const ML_U5_T2: StudyTopic = {
             },
             {
               label: "Condicionales",
-              text: "Solo tienen sentido cuando se cumple otra decisión, como gamma únicamente cuando kernel = rbf.",
+              text: "Solo tienen sentido cuando se cumple otra decisión: por ejemplo, degree únicamente cuando kernel = poly (nota: muchos ejemplos introductorios citan gamma con kernel = rbf, aunque en scikit-learn SVC también usa gamma en poly y sigmoid).",
             },
           ],
         },
@@ -135,7 +135,7 @@ export const ML_U5_T2: StudyTopic = {
             },
             {
               label: "Escala logarítmica (log-uniforme)",
-              text: "Equilibra la exploración entre órdenes de magnitud, probando por igual 10⁻⁴, 10⁻³, 10⁻² y 10⁻¹.",
+              text: "Asigna igual probabilidad a cada década logarítmica: en [0,0001 · 0,1] reparte por igual las 3 décadas (10⁻⁴–10⁻³, 10⁻³–10⁻² y 10⁻²–10⁻¹).",
             },
           ],
         },
@@ -473,18 +473,18 @@ export const ML_U5_T2: StudyTopic = {
       prompt:
         "Caso práctico: En un clasificador KNN observas fronteras muy irregulares que memorizan ruido local, mientras en una red neuronal el entrenamiento diverge y oscila sin converger. ¿Qué ajuste es coherente?",
       options: [
-        "Reducir el número de vecinos en KNN y aumentar todavía más el learning rate de la red.",
-        "Mantener KNN con 1 vecino exacto y fijar un learning rate de cero para estabilizar pesos.",
-        "Subir al máximo la regularización en ambos hasta llevar el error de entrenamiento al 50 %.",
+        "Reducir el número de vecinos en KNN y aumentar el learning rate de la red neuronal.",
+        "Reducir el número de vecinos en KNN y reducir el learning rate de la red neuronal.",
+        "Aumentar el número de vecinos en KNN y aumentar el learning rate de la red neuronal.",
         "Aumentar el número de vecinos en KNN y reducir el learning rate de la red neuronal.",
       ],
       correctIndex: 3,
       explanation:
-        "Pocos vecinos en KNN generan alta sensibilidad local (overfitting) → subir vecinos suaviza la frontera. Un learning rate demasiado alto impide la convergencia → reducirlo estabiliza el entrenamiento.",
+        "Pocos vecinos en KNN generan alta sensibilidad local (overfitting) → subir k suaviza la frontera. Un learning rate demasiado alto impide converger → reducirlo estabiliza el entrenamiento.",
       optionRationales: [
         "Incorrecta: Menos vecinos agravan el sobreajuste local y un learning rate aún mayor empeora la divergencia.",
-        "Incorrecta: k=1 maximiza el sobreajuste local y learning rate = 0 congela por completo el aprendizaje.",
-        "Incorrecta: Llevar la regularización al extremo provoca subajuste severo (underfitting).",
+        "Incorrecta: Reducir el learning rate estabiliza la red, pero reducir k en KNN aumenta el sobreajuste local.",
+        "Incorrecta: Subir k suaviza la frontera de KNN, pero subir más el learning rate agrava la divergencia de la red.",
         "Correcta: Más vecinos suavizan las fronteras de KNN y un learning rate menor permite converger a la red.",
       ],
     },
@@ -564,7 +564,7 @@ export const ML_U5_T2: StudyTopic = {
       options: [
         "Se exploran exactamente cinco valores en cada orden de magnitud (10⁻⁴, 10⁻³, 10⁻² y 10⁻¹).",
         "El optimizador bloquea los valores mayores que 0,01 para evitar divergencia numérica.",
-        "Casi todas las muestras caen en la zona alta (0,01–0,1) e ignoran valores pequeños.",
+        "Casi todas las muestras se concentran en la zona alta (0,01–0,1) e ignoran la zona baja.",
         "Las muestras se discretizan automáticamente en potencias exactas de dos por defecto.",
       ],
       correctIndex: 2,
@@ -605,20 +605,20 @@ export const ML_U5_T2: StudyTopic = {
       topic: "Hiperparámetros condicionales",
       difficulty: 1,
       prompt:
-        "En una SVM donde el espacio incluye kernel ∈ {lineal, rbf, poly} y el parámetro gamma solo aplica cuando kernel = rbf, ¿cómo se clasifica gamma en el diseño del espacio?",
+        "En una SVM donde el espacio incluye kernel ∈ {lineal, rbf, poly} y el grado del polinomio (degree) solo aplica cuando kernel = poly, ¿cómo se clasifica degree en el diseño del espacio?",
       options: [
         "Hiperparámetro categórico, porque depende de una lista sin orden numérico previo.",
         "Parámetro aprendido, porque su valor se calcula directamente tras ajustar el kernel.",
-        "Hiperparámetro discreto obligatorio, porque siempre toma enteros positivos fijos.",
-        "Hiperparámetro condicional, porque solo aplica cuando se cumple otra decisión.",
+        "Hiperparámetro continuo independiente, porque aplica con igual efecto en todos los kernels.",
+        "Hiperparámetro condicional, porque solo aplica cuando se cumple otra decisión del espacio.",
       ],
       correctIndex: 3,
       explanation:
-        "Los hiperparámetros condicionales solo se activan cuando otro hiperparámetro (como el tipo de kernel o la familia de modelo) toma un valor concreto.",
+        "Los hiperparámetros condicionales solo se activan cuando otro hiperparámetro (como kernel = poly o la familia de modelo) toma un valor concreto.",
       optionRationales: [
-        "Incorrecta: Categórico es kernel ({lineal, rbf, poly}); gamma es un valor numérico sujeto a una condición.",
-        "Incorrecta: Gamma no se aprende minimizando la pérdida; se fija o busca como hiperparámetro.",
-        "Incorrecta: Gamma suele ser continuo y no aplica cuando el kernel elegido es lineal.",
+        "Incorrecta: Categórico es kernel ({lineal, rbf, poly}); degree es un entero sujeto a una condición.",
+        "Incorrecta: degree no se aprende minimizando la pérdida; se fija o busca como hiperparámetro.",
+        "Incorrecta: degree es discreto y no tiene efecto cuando kernel es lineal o rbf.",
         "Correcta: Condicional describe exactamente un hiperparámetro que solo aplica si se cumple otra decisión.",
       ],
     },
@@ -687,21 +687,21 @@ export const ML_U5_T2: StudyTopic = {
       topic: "Cálculo combinatorio en Grid Search",
       difficulty: 1,
       prompt:
-        "Caso práctico: Configuras un Grid Search con 3 profundidades, 2 learning rates y 2 números de estimadores, evaluado con validación cruzada de 5 folds. ¿Cuántos entrenamientos totales ejecuta?",
+        "Caso práctico: Configuras un Grid Search con 3 profundidades, 2 learning rates y 2 números de estimadores, evaluado con validación cruzada de 5 folds. Contando únicamente los ajustes de validación cruzada (sin el refit final), ¿cuántos entrenamientos ejecuta?",
       options: [
-        "12 entrenamientos, porque la validación cruzada se ejecuta en un único paso conjunto.",
+        "12 entrenamientos, correspondientes a las 12 combinaciones de la cuadrícula.",
         "60 entrenamientos, resultado de multiplicar 12 configuraciones por 5 folds.",
-        "35 entrenamientos, resultado de sumar 3 + 2 + 2 configuraciones y multiplicar por 5.",
-        "120 entrenamientos, porque cada fold entrena dos veces cada configuración de la rejilla.",
+        "35 entrenamientos, resultado de sumar 3 + 2 + 2 valores y multiplicar por 5 folds.",
+        "61 entrenamientos, sumando 1 ajuste final automático aunque no se incluya refit.",
       ],
       correctIndex: 1,
       explanation:
-        "El espacio tiene 3 × 2 × 2 = 12 configuraciones distintas; al entrenar cada una en 5 folds, el total es 12 × 5 = 60 entrenamientos.",
+        "El espacio tiene 3 × 2 × 2 = 12 configuraciones distintas; en 5-Fold CV se ejecutan 12 × 5 = 60 ajustes de validación cruzada (y en scikit-learn con refit=True se añadiría 1 ajuste final extra = 61).",
       optionRationales: [
         "Incorrecta: 12 es el número de configuraciones, pero con 5-Fold CV cada configuración requiere 5 entrenamientos.",
-        "Correcta: (3 × 2 × 2) = 12 configuraciones × 5 folds = 60 entrenamientos.",
+        "Correcta: (3 × 2 × 2) = 12 configuraciones × 5 folds = 60 entrenamientos de CV.",
         "Incorrecta: Las combinaciones de una cuadrícula se multiplican (producto cartesiano), no se suman.",
-        "Incorrecta: Cada fold entrena cada configuración 1 vez, por lo que el factor es 5, no 10.",
+        "Incorrecta: 61 incluiría el refit final de GridSearchCV(refit=True), pero el enunciado pide contar solo los ajustes de CV.",
       ],
     },
     {
@@ -716,7 +716,7 @@ export const ML_U5_T2: StudyTopic = {
       options: [
         "Porque Random Search aprende de evaluaciones pasadas para dirigir siempre el siguiente punto.",
         "Porque Random Search es 100 % determinista y nunca necesita fijar una semilla aleatoria.",
-        "Porque prueba muchos más valores distintos de los 2 hiperparámetros clave sin repetir.",
+        "Porque explora muchos más valores distintos de los 2 hiperparámetros clave con el mismo coste.",
         "Porque garantiza matemáticamente probar todas las combinaciones posibles de los 10 parámetros.",
       ],
       correctIndex: 2,
@@ -737,21 +737,21 @@ export const ML_U5_T2: StudyTopic = {
       topic: "Selección práctica tras un Grid Search",
       difficulty: 2,
       prompt:
-        "Caso práctico: En un árbol de decisión, (depth=5, leaf=5) logra F1 = 0,83 ± 0,02 y (depth=8, leaf=1) logra F1 = 0,82 ± 0,08. ¿Por qué elegirías la primera configuración?",
+        "Caso práctico: En un árbol de decisión para scoring de riesgo, (depth=5, leaf=5) logra F1 = 0,83 ± 0,02 y (depth=12, leaf=1) logra F1 = 0,84 ± 0,09. ¿Qué argumento justifica elegir la primera configuración?",
       options: [
-        "Porque además de tener mejor media, es mucho más estable y menos compleja.",
-        "Porque un árbol más profundo siempre sufre subajuste (underfitting) al usar leaf=1.",
-        "Porque Grid Search descarta automáticamente cualquier modelo con desviación mayor a 0,05.",
-        "Porque leaf=5 elimina por completo cualquier necesidad de usar un conjunto de Test.",
+        "Sacrifica solo 0,01 de media a cambio de mucha mayor estabilidad entre folds y menor riesgo de overfitting.",
+        "Un árbol con depth=12 y leaf=1 tiende a sufrir subajuste (underfitting) por exceso de regularización.",
+        "GridSearchCV descarta por defecto cualquier configuración cuya desviación estándar supere 0,05.",
+        "El modelo con depth=12 tiene menor varianza entre folds porque la media de 0,84 compensa la dispersión.",
       ],
       correctIndex: 0,
       explanation:
-        "La selección no debe mirar solo una cifra aislada: depth=5, leaf=5 combina mejor media (0,83), mucha menor dispersión (±0,02 vs ±0,08) y menor complejidad.",
+        "Ante una ganancia media marginal (+0,01) acompañada de cuatro veces más dispersión (±0,09 frente a ±0,02) y alta complejidad (depth=12, leaf=1), la configuración más simple y estable suele generalizar mejor.",
       optionRationales: [
-        "Correcta: Ofrece mejor equilibrio entre rendimiento, estabilidad entre folds y menor complejidad.",
-        "Incorrecta: Un árbol más profundo (depth=8) con leaf=1 tiende a overfitting, no a underfitting.",
-        "Incorrecta: GridSearchCV por defecto solo ordena por la media; la estabilidad la debe inspeccionar el equipo.",
-        "Incorrecta: Ningún hiperparámetro elimina la necesidad de evaluar el modelo final en Test.",
+        "Correcta: Equilibra rendimiento medio, estabilidad entre folds y menor complejidad frente a una mejora marginal inestable.",
+        "Incorrecta: Al contrario, un árbol muy profundo (depth=12) con leaf=1 tiende a overfitting, no a underfitting.",
+        "Incorrecta: GridSearchCV ordena por la media; la dispersión y estabilidad las debe evaluar el equipo.",
+        "Incorrecta: La varianza entre folds la mide la desviación estándar (±0,09 es mucho más inestable que ±0,02).",
       ],
     },
     {
@@ -867,7 +867,7 @@ export const ML_U5_T2: StudyTopic = {
       prompt:
         "Caso práctico: Cada entrenamiento de tu modelo tarda 25 minutos en GPU y solo dispones de presupuesto para 30 evaluaciones. ¿Por qué encaja bien la optimización bayesiana?",
       options: [
-        "Porque aprovecha el historial para hallar buenas zonas en menos entrenamientos.",
+        "Porque aprovecha el historial previo para localizar buenas zonas en menos entrenamientos.",
         "Porque elimina por completo el coste computacional de entrenar el modelo en GPU.",
         "Porque exige miles de configuraciones iniciales aleatorias antes de dar resultados.",
         "Porque funciona mejor cuando las evaluaciones de validación son extremadamente ruidosas.",
@@ -943,10 +943,10 @@ export const ML_U5_T2: StudyTopic = {
       prompt:
         "Caso práctico: Usas Hyperband para entrenar redes neuronales, pero una arquitectura con gran regularización arranca muy lenta en las primeras 5 épocas aunque supera a todas en la época 50. ¿Qué riesgo corres?",
       options: [
-        "Hyperband descartará esa configuración pronto porque su señal parcial inicial es pobre.",
+        "Hyperband puede descartar esa configuración pronto si su señal parcial inicial es pobre.",
         "Hyperband aplicará diferenciación automática sobre la arquitectura para acelerarla.",
         "Hyperband entrenará todas las arquitecturas hasta la época 50 sin descartar ninguna.",
-        "Hyperband mutará los pesos sinápticos a mitad del entrenamiento como hace PBT.",
+        "Hyperband mutará los hiperparámetros a mitad del entrenamiento como hace PBT.",
       ],
       correctIndex: 0,
       explanation:
@@ -1047,21 +1047,21 @@ export const ML_U5_T2: StudyTopic = {
       topic: "Qué evalúa Nested CV y su coste",
       difficulty: 2,
       prompt:
-        "Caso práctico: Planeas un Nested CV con 5 folds externos, 5 internos y 20 configuraciones de hiperparámetros. ¿Cuántos entrenamientos realiza el bucle interno y qué estima el resultado final?",
+        "Caso práctico: Planeas un Nested CV con 5 folds externos, 5 folds internos y 20 configuraciones de hiperparámetros (con 1 reentrenamiento del ganador en cada fold externo, sin contar el modelo final de producción). ¿Cuántos ajustes totales realiza y qué estima?",
       options: [
-        "100 entrenamientos internos; estima únicamente el rendimiento de una configuración fija.",
-        "500 entrenamientos internos; estima el rendimiento del proceso completo de selección.",
-        "25 entrenamientos internos; estima el error de entrenamiento libre de ruido muestral.",
-        "500 entrenamientos internos; devuelve el conjunto de Test ya equilibrado sin sesgo.",
+        "100 ajustes totales; estima el rendimiento de la mejor configuración de una única iteración.",
+        "500 ajustes totales; cuenta solo la búsqueda interna e ignora los 5 reentrenamientos externos.",
+        "505 ajustes totales (500 internos + 5 externos); estima el rendimiento del proceso completo de selección.",
+        "506 ajustes totales; asume automáticamente un ajuste adicional sobre todo el dataset más el Test.",
       ],
-      correctIndex: 1,
+      correctIndex: 2,
       explanation:
-        "5 folds externos × 5 internos × 20 configs = 500 entrenamientos internos (+ 5 reentrenamientos externos). Nested CV evalúa el proceso completo de selección sobre datos nuevos, no solo una configuración fija.",
+        "5 folds externos × 5 folds internos × 20 configs = 500 ajustes internos, más 5 reentrenamientos externos del ganador en cada fold externo = 505 ajustes (y sería 506 si añadieses 1 ajuste final sobre todo el conjunto de desarrollo). Estima el rendimiento del proceso completo de selección.",
       optionRationales: [
-        "Incorrecta: 5 × 5 × 20 = 500 (no 100), y Nested CV evalúa el proceso completo de selección.",
-        "Correcta: 5 × 5 × 20 = 500 entrenamientos internos y estima cómo rinde todo el proceso de selección.",
-        "Incorrecta: 25 solo cuenta los folds (5 × 5), olvidando multiplicar por las 20 configuraciones.",
-        "Incorrecta: Nested CV no modifica ni equilibra el conjunto de Test.",
+        "Incorrecta: 100 (5 × 20) cuenta una sola iteración externa y confunde lo que estima Nested CV.",
+        "Incorrecta: 500 cuenta únicamente el bucle interno (5 × 5 × 20), omitiendo los 5 reentrenamientos del bucle externo.",
+        "Correcta: 500 internos + 5 reentrenamientos externos = 505 ajustes, evaluando imparcialmente el proceso completo de selección.",
+        "Incorrecta: Nunca se entrena incluyendo el conjunto de Test, y el enunciado excluye expresamente el ajuste final de producción.",
       ],
     },
     {
@@ -1076,7 +1076,7 @@ export const ML_U5_T2: StudyTopic = {
         "Borrarlos silenciosamente del registro para que no ensucien las gráficas de comparación.",
         "Asignarles la media del resto de configuraciones para no perder puntos en el historial.",
         "Ejecutar esas mismas configuraciones directamente sobre Test para ver si allí caben.",
-        "Registrarlos porque revelan regiones inviables dentro del espacio de búsqueda.",
+        "Registrarlos porque revelan regiones inviables del espacio y mejoran la trazabilidad.",
       ],
       correctIndex: 3,
       explanation:

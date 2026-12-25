@@ -43,11 +43,11 @@ interface StudyUnitViewProps {
 
 function pillClass(status: MasteryStatus): string {
   switch (status) {
-    case "Dominado":
+    case "Sólido":
       return "border-emerald-200 bg-emerald-50 text-emerald-800";
-    case "Consolidando":
+    case "En progreso":
       return "border-sky-200 bg-sky-50 text-sky-800";
-    case "Aprendiendo":
+    case "Inicial":
       return "border-amber-200 bg-amber-50 text-amber-900";
     default:
       return "border-slate-200 bg-slate-50 text-slate-500";
@@ -91,10 +91,10 @@ export function StudyUnitView({
   const mod = MODULES.find((m) => m.id === courseId);
   const colors = mod ? MODULE_COLORS[mod.color] : MODULE_COLORS.indigo;
   const now = new Date();
-  const { targetStabilityDays } = getCourseExamInfo(courseId, now);
+  const { examDate } = getCourseExamInfo(courseId, now);
 
   const coreCards = topics.flatMap((t) => t.cards);
-  const coreMetrics = getCardsMetrics(coreCards, store, now, targetStabilityDays);
+  const coreMetrics = getCardsMetrics(coreCards, store, now, examDate);
   const unlockedPacksSummary = getUnlockedPacksMetrics(packs, store, now);
 
   const companionGuides = (unit.resources ?? []).filter(
@@ -138,23 +138,26 @@ export function StudyUnitView({
                     type="button"
                     onClick={onOpenFsrsInfo}
                     className="inline-flex items-center gap-1 font-bold text-slate-800 hover:text-indigo-700"
+                    title="Estimación si no vuelves a repasar. Las tarjetas sin evaluar cuentan como 0."
                   >
-                    <span>Dominio base (Core)</span>
+                    <span>Recuerdo en examen (Core)</span>
                     <HelpCircle className="h-3.5 w-3.5 text-slate-400" />
                   </button>
                   <span className="font-mono font-bold text-slate-950">
-                    {coreMetrics.masteryPct} %
+                    {coreMetrics.examRecallPct} %
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                   <div
                     className="h-full rounded-full bg-indigo-600 transition-all"
-                    style={{ width: `${coreMetrics.masteryPct}%` }}
+                    style={{ width: `${coreMetrics.examRecallPct}%` }}
                   />
                 </div>
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  {coreMetrics.seenCount}/{coreMetrics.totalCards} tarjetas base
-                  estudiadas
+                  {coreMetrics.seenCount > 0
+                    ? `Recuerdo hoy ${coreMetrics.todayRecallPct}% · `
+                    : ""}
+                  Cobertura {coreMetrics.seenCount}/{coreMetrics.totalCards}
                   {coreMetrics.dueCount > 0
                     ? ` · ${coreMetrics.dueCount} repasos hoy`
                     : ""}
@@ -362,9 +365,10 @@ export function StudyUnitView({
         </div>
         <p className="mb-4 text-xs text-slate-500">
           Desbloquea packs extra para practicar casos avanzados, discriminación
-          entre conceptos o bancos de compañeros. Puedes pausarlos en cualquier
-          momento: sus tarjetas dejan de salir en{" "}
-          <strong>Práctica diaria</strong> sin perder tu historial FSRS.
+          entre conceptos o bancos de compañeros. Desbloquear un pack lo habilita
+          para practicar (sus tarjetas entran en <strong>Práctica diaria</strong>{" "}
+          una vez que las practicas por primera vez). Al pausarlo, dejan de salir
+          sin perder tu historial FSRS.
         </p>
 
         {packs.length > 0 ? (
@@ -425,16 +429,26 @@ export function StudyUnitView({
                               {metrics.totalCards})
                             </span>
                             <span className="font-mono font-bold text-violet-900">
-                              {metrics.masteryPct} %
+                              {metrics.examRecallPct} %
                             </span>
                           </div>
                           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                             <div
                               className="h-full rounded-full bg-violet-600"
-                              style={{ width: `${metrics.masteryPct}%` }}
+                              style={{ width: `${metrics.examRecallPct}%` }}
                             />
                           </div>
                         </div>
+                      )}
+
+                      {!unlocked && metrics.dueCount > 0 && (
+                        <p className="mt-2 text-[11px] font-semibold text-amber-800">
+                          Al reactivar este pack volverán {metrics.dueCount}{" "}
+                          {metrics.dueCount === 1
+                            ? "repaso pendiente"
+                            : "repasos pendientes"}{" "}
+                          a tu práctica diaria.
+                        </p>
                       )}
                     </div>
 

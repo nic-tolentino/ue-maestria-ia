@@ -20,19 +20,17 @@ export function FsrsInfoModal({ courseId, onClose }: FsrsInfoModalProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  const target = examInfo.targetStabilityDays;
-  const pctAt = (s: number) =>
-    Math.min(
-      100,
-      Math.round((Math.log(1 + s) / Math.log(1 + target)) * 100),
-    );
+  const d = Math.max(1, examInfo.daysUntilExam);
+  // Exact FSRS power-law retrievability approximation R(t, S) = (1 + t / (9 * S))^-1
+  const examForecastAt = (sDays: number) =>
+    Math.round(Math.pow(1 + d / (9 * sDays), -1) * 100);
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Cómo funciona FSRS y el porcentaje de dominio"
+      aria-label="Cómo funciona FSRS y el recuerdo estimado en el examen"
       onClick={onClose}
     >
       <div
@@ -46,10 +44,10 @@ export function FsrsInfoModal({ courseId, onClose }: FsrsInfoModalProps) {
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-950">
-                ¿Qué es FSRS y qué significa el %?
+                ¿Qué significa el %? (FSRS)
               </h2>
               <p className="text-xs text-slate-500">
-                Adaptado a los días que faltan hasta tu examen final
+                Pronóstico de recuerdo en el examen, no una promesa de aprobado
               </p>
             </div>
           </div>
@@ -68,122 +66,124 @@ export function FsrsInfoModal({ courseId, onClose }: FsrsInfoModalProps) {
             <strong className="text-slate-900">
               FSRS (Free Spaced Repetition Scheduler)
             </strong>{" "}
-            calcula cuándo estás a punto de olvidar cada concepto (al caer por
-            debajo del 90 % de retención) y te programa un repaso justo antes de
-            que ocurra.
+            estima tu curva individual de olvido para cada concepto y programa
+            el siguiente repaso justo antes de que tu probabilidad de recuerdo
+            baje del 90 %.
           </p>
 
-          {/* Exam-aware target banner */}
+          {/* Honest 3-metric breakdown */}
           <div className="flex items-start gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950">
             <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-            <div>
+            <div className="space-y-1">
               <strong>
-                Objetivo dinámico según la fecha de examen (
-                {examInfo.examDateLabelEs})
+                Tres indicadores separados (Examen: {examInfo.examDateLabelEs}
+                {examInfo.daysUntilExam > 0
+                  ? ` · faltan ${examInfo.daysUntilExam} días`
+                  : ""}
+                )
               </strong>
-              <p className="mt-0.5 leading-relaxed text-indigo-900">
-                {examInfo.daysUntilExam > 0 ? (
-                  <>
-                    Faltan <strong>{examInfo.daysUntilExam} días</strong> para
-                    el examen, así que el 100 % exige alcanzar una estabilidad
-                    de <strong>{target} días</strong> (mínimo 21 días conforme
-                    se acerca la fecha). Si hoy logras 50 días de estabilidad,
-                    FSRS te programará un último repaso rápido ~50 días después
-                    para superar los {target} días y llegar al examen sin
-                    olvidarlo.
-                  </>
-                ) : (
-                  <>
-                    El 100 % exige mantener una estabilidad sólida de al menos{" "}
-                    <strong>{target} días</strong> de retención continua.
-                  </>
-                )}
-              </p>
+              <ul className="space-y-1 text-indigo-900">
+                <li>
+                  • <strong>Recuerdo estimado en el examen (%):</strong>{" "}
+                  probabilidad estimada por la curva de olvido de FSRS de
+                  recordar el temario base el día del examen{" "}
+                  <em>si no volvieras a repasar</em>. Las tarjetas sin evaluar
+                  cuentan como 0 %.
+                </li>
+                <li>
+                  • <strong>Recuerdo hoy (%):</strong> retención estimada hoy
+                  solo sobre las tarjetas que ya has estudiado.
+                </li>
+                <li>
+                  • <strong>Cobertura (X/Y):</strong> cuántas tarjetas base del
+                  temario ya has practicado al menos una vez.
+                </li>
+              </ul>
             </div>
           </div>
 
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950">
-            <strong>¿Por qué un 6/6 perfecto hoy marca ~{pctAt(2.5)} %?</strong>
+            <strong>
+              ¿Por qué acertar hoy a la primera marca ~{examForecastAt(2.3)} %?
+            </strong>
             <p className="mt-1 leading-relaxed text-amber-900">
-              Acertar una pregunta justo después de leer el resumen demuestra{" "}
-              <strong>memoria a corto plazo</strong>, pero aún no garantiza que
-              la recordarás en el examen. El % combina{" "}
-              <em>probabilidad de recuerdo hoy</em> ×{" "}
-              <em>estabilidad frente a los días que faltan para el examen</em>.
+              Acertar una tarjeta justo después de leer el resumen demuestra{" "}
+              <strong>recuerdo inmediato</strong>, pero sin repasos espaciados
+              es muy probable olvidarla antes del {examInfo.examDateLabelEs}.
+              Cada repaso exitoso tras una pausa multiplica la estabilidad y
+              eleva tu pronóstico para el día del examen.
             </p>
           </div>
 
           <div>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
               <TrendingUp className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Cómo sube tu dominio con cada repaso espaciado</span>
+              <span>Cómo sube el pronóstico al examen con repasos reales</span>
             </p>
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/40 px-3 py-2">
                 <div>
                   <strong className="text-amber-950">
-                    1º acierto hoy (Aprendiendo)
+                    1º acierto «Bien» (estabilidad ~2,3 días)
                   </strong>
                   <p className="text-slate-600">
-                    Estabilidad inicial ~2–3 días · volverá esta semana
+                    Próximo repaso en ~3 días · memoria todavía frágil
                   </p>
                 </div>
                 <span className="shrink-0 font-mono font-bold text-amber-900">
-                  ~{pctAt(2.5)} %
+                  ~{examForecastAt(2.3)} %
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/40 px-3 py-2">
                 <div>
                   <strong className="text-sky-950">
-                    2º acierto tras ~3 días (Consolidando)
+                    2º acierto tras ~3 días (estabilidad ~14 días)
                   </strong>
                   <p className="text-slate-600">
-                    Recordarlo sin releer sube la estabilidad a ~14 días
+                    Próximo repaso en ~2 semanas · consolidando
                   </p>
                 </div>
                 <span className="shrink-0 font-mono font-bold text-sky-900">
-                  ~{pctAt(14)} %
+                  ~{examForecastAt(14)} %
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2">
                 <div>
                   <strong className="text-emerald-950">
-                    3º acierto tras ~2 semanas (Dominado)
+                    3º acierto tras ~2 semanas (estabilidad ~57 días)
                   </strong>
                   <p className="text-slate-600">
-                    Estabilidad ~50 días · FSRS programará 1 repaso extra antes
-                    del examen si aún faltan meses
+                    Memoria sólida a varios meses vista
                   </p>
                 </div>
                 <span className="shrink-0 font-mono font-bold text-emerald-900">
-                  ~{pctAt(50)} %
+                  ~{examForecastAt(57)} %
                 </span>
               </div>
-              {target > 55 && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2">
-                  <div>
-                    <strong className="text-emerald-950">
-                      4º acierto tras ~6–7 semanas (Listo para el examen)
-                    </strong>
-                    <p className="text-slate-600">
-                      Estabilidad &gt; {target} días · cubre hasta el{" "}
-                      {examInfo.examDateLabelEs}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-mono font-bold text-emerald-900">
-                    100 %
-                  </span>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2">
+                <div>
+                  <strong className="text-emerald-950">
+                    4º acierto diferido (estabilidad &gt; 150 días)
+                  </strong>
+                  <p className="text-slate-600">
+                    Alta retención proyectada hasta el {examInfo.examDateLabelEs}
+                  </p>
                 </div>
-              )}
+                <span className="shrink-0 font-mono font-bold text-emerald-900">
+                  ~{examForecastAt(180)} %
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
             <p>
-              Si pasan semanas sin repasar un tema, el porcentaje bajará
-              suavemente junto con tu probabilidad real de recuerdo para
-              avisarte antes de olvidarlo.
+              <strong>Importante:</strong> este porcentaje estima recuerdo de
+              los conceptos practicados si no vuelves a repasar, pero nunca
+              sustituye resolver escenarios nuevos de examen. Los repasos
+              repetidos el mismo día son <em>práctica libre</em> y no inflan tu
+              puntuación.
             </p>
           </div>
         </div>

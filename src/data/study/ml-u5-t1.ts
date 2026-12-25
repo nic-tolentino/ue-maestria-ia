@@ -209,7 +209,7 @@ export const ML_U5_T1: StudyTopic = {
           term: "Exactitud (Accuracy)",
           formula: "(VP + VN) / (VP + VN + FP + FN)",
           detail:
-            "Proporción total de aciertos sobre toda la matriz. Solo fiable cuando las clases están equilibradas y FP y FN cuestan parecido.",
+            "Proporción total de aciertos sobre toda la matriz. Útil cuando las clases están equilibradas y FP y FN cuestan parecido, o cuando la tasa global de error es realmente el objetivo operativo.",
         },
         {
           term: "Precisión (Precision)",
@@ -249,7 +249,7 @@ export const ML_U5_T1: StudyTopic = {
           term: "Log Loss (Pérdida logarítmica)",
           fullWidth: true,
           detail:
-            "Métrica basada en probabilidades continuas: evalúa la calidad de la confianza del modelo, penalizando duramente equivocarse con una probabilidad muy segura.",
+            "Métrica basada en probabilidades continuas: evalúa la calidad probabilística global (combinando discriminación y calibración), penalizando duramente equivocarse con una probabilidad muy segura.",
         },
       ],
       codeBridge:
@@ -270,12 +270,12 @@ export const ML_U5_T1: StudyTopic = {
         {
           term: "¿Para qué sirve el AUC (Area Under the Curve)?",
           detail:
-            "Resume toda la curva ROC en un solo número entre 0 y 1 que mide la capacidad de ordenación (ranking) independientemente del umbral. AUC = 0,50 es azar puro; AUC = 1,00 es separación perfecta; AUC < 0,50 ordena al revés.",
+            "Resume toda la curva ROC en un solo número entre 0 y 1 que mide la capacidad de ordenación (ranking) independientemente del umbral. AUC = 0,50 equivale a capacidad global de ordenación al nivel del azar (no implica necesariamente una curva diagonal recta); AUC = 1,00 es separación perfecta; AUC < 0,50 ordena al revés.",
         },
         {
           term: "¿Cómo se calcula e interpreta el AUC?",
           detail:
-            "Geométricamente se integra con la regla del trapecio (trapezoidal rule). Probabilísticamente: si coges al azar un positivo real y un negativo real, el AUC es la probabilidad exacta de que el modelo puntuara más alto al positivo.",
+            "Geométricamente se integra con la regla del trapecio (trapezoidal rule). Probabilísticamente: si coges al azar un positivo real y un negativo real, el AUC es la probabilidad de que el modelo puntúe más alto al positivo (contando los empates como 0,5).",
         },
         {
           term: "Curva Precision-Recall (PR-AUC)",
@@ -314,7 +314,7 @@ export const ML_U5_T1: StudyTopic = {
           title:
             "ROC-AUC puede parecer engañosamente optimista en desbalance extremo",
           point:
-            "Si tienes 9.900 negativos y 100 positivos, generar 100 falsos positivos apenas sube el FPR (100/9900 ≈ 0,01), así que ROC-AUC sigue altísimo, pero tu Precision cae al 50 %. En esos casos, mira siempre PR-AUC.",
+            "Si tienes 9.900 negativos y 100 positivos, incluso detectando los 100 positivos (VP=100) con 100 falsos positivos el FPR apenas sube (100/9900 ≈ 0,01), pero tu Precision cae al 50 % (y sería 33,3 % con solo 50 VP). Un único punto operativo tampoco garantiza por sí solo un ROC-AUC alto: en desbalance extremo mira siempre PR-AUC.",
         },
       ],
     },
@@ -411,20 +411,20 @@ export const ML_U5_T1: StudyTopic = {
           bullets: [
             {
               label: "Más allá de la media",
-              text: "Si el Modelo A logra F1 = 0,84 ± 0,02 (rápido e interpretable) y el Modelo B logra F1 = 0,85 ± 0,08 (lento y caja negra), A suele ser mejor elección. Una mejora de 0,001 rara vez justifica gran complejidad extra.",
+              text: "Si el Modelo A logra F1 = 0,84 ± 0,02 (rápido e interpretable) y el Modelo B logra F1 = 0,85 ± 0,08 (lento y caja negra), A suele ser mejor elección. También importan las restricciones operativas (p. ej. límite diario de alertas revisables).",
             },
             {
               label: "Checklist de evaluación fiable",
-              text: "Definir objetivo y métrica primero → partición coherente (clases/grupos/tiempo) → aislar Test → ajustar transformaciones/SMOTE dentro de cada fold → comparar con las mismas particiones (media + dispersión) frente a un baseline con semillas fijas y revisión por subgrupos → evaluar Test una sola vez al final.",
+              text: "Definir objetivo y métrica primero → partición coherente (clases/grupos/tiempo) → aislar Test → ajustar preprocesamiento en Train y transformar Val/Test (y aplicar remuestreo/SMOTE exclusivamente en Train dentro de cada fold) → comparar sobre las mismas particiones frente a un baseline con semillas fijas → evaluar Test una sola vez al final.",
             },
           ],
         },
       ],
       examTraps: [
         {
-          title: "Pipeline dentro de cada fold",
+          title: "Preprocesamiento en Train/Val vs. SMOTE exclusivo en Train",
           point:
-            "Escalado, imputación, selección de variables y remuestreo deben ajustarse (fit) únicamente con los datos de entrenamiento de cada fold y aplicarse (transform) al de validación.",
+            "Escalado, imputación y selección de variables se ajustan (fit) en Train y se aplican (transform) a Val/Test; en cambio, oversampling o SMOTE se aplican EXCLUSIVAMENTE sobre el Train de cada fold (nunca se transforma ni remuestrea Val ni Test).",
         },
       ],
     },
@@ -602,26 +602,26 @@ export const ML_U5_T1: StudyTopic = {
         "Selecciona las 5 dimensiones clave para evaluar si un modelo de Machine Learning es realmente bueno (elige exactamente 5).",
       options: [
         "Rendimiento",
-        "Complejidad sintáctica del código",
+        "Escalado de características (Feature scaling)",
         "Generalización",
         "Estabilidad",
         "Número de épocas de entrenamiento",
         "Adecuación",
         "Eficiencia",
-        "Popularidad del algoritmo",
+        "Tamaño del conjunto de validación",
       ],
       correctIndices: [0, 2, 3, 5, 6],
       explanation:
-        "Las 5 dimensiones del marco de evaluación son Rendimiento, Generalización, Estabilidad, Adecuación y Eficiencia. El resto son detalles técnicos o irrelevantes para medir la calidad real.",
+        "Las 5 dimensiones del marco de evaluación son Rendimiento, Generalización, Estabilidad, Adecuación y Eficiencia. El resto son decisiones de preprocesamiento, entrenamiento o partición, no dimensiones de calidad del modelo.",
       optionRationales: [
         "Correcta: Rendimiento responde a si el modelo predice correctamente.",
-        "No pertenece: La sintaxis del código no mide la calidad predictiva ni operativa del modelo.",
+        "No pertenece: El escalado es una etapa de preprocesamiento, no una dimensión de evaluación del modelo.",
         "Correcta: Generalización evalúa si funciona bien con datos nuevos.",
         "Correcta: Estabilidad mide la consistencia de resultados entre distintas muestras.",
         "No pertenece: El número de épocas es un hiperparámetro de entrenamiento, no una dimensión de evaluación.",
         "Correcta: Adecuación comprueba si optimiza el error relevante para el contexto.",
         "Correcta: Eficiencia evalúa si su coste, latencia e interpretabilidad son asumibles.",
-        "No pertenece: Que un algoritmo sea popular no garantiza que sea adecuado ni eficaz para el problema.",
+        "No pertenece: El tamaño de validación es una decisión del protocolo de partición, no una dimensión de evaluación.",
       ],
     },
     {
@@ -635,11 +635,11 @@ export const ML_U5_T1: StudyTopic = {
       options: [
         "El volumen total de datos disponibles",
         "La variabilidad presente en los datos",
-        "El lenguaje de programación utilizado (Python o R)",
+        "El tipo de escalado numérico elegido (StandardScaler o MinMax)",
         "La frecuencia de la clase minoritaria",
         "Si existe estructura temporal o agrupada",
-        "El tamaño en megabytes del modelo exportado",
-        "La versión instalada de scikit-learn",
+        "El valor concreto de la semilla aleatoria (random_state)",
+        "Si se usará Grid Search o Random Search en validación",
       ],
       correctIndices: [0, 1, 3, 4],
       explanation:
@@ -647,11 +647,11 @@ export const ML_U5_T1: StudyTopic = {
       optionRationales: [
         "Correcta: Con millones de filas, incluso un 1–5 % en Test puede bastar; con pocos datos necesitas más cuidado o validación cruzada.",
         "Correcta: Mayor variabilidad exige muestras de validación y prueba suficientemente representativas.",
-        "No influye: La estrategia estadística de partición es independiente del lenguaje de programación.",
+        "No influye: El método de escalado se ajusta después sobre Train; no dicta qué porcentaje asignar a cada partición.",
         "Correcta: Si la clase positiva es rara, debes asegurar suficientes positivos en Validación y Test.",
         "Correcta: Datos temporales o agrupados obligan a cortes cronológicos o por grupo en lugar de porcentajes aleatorios.",
-        "No influye: El tamaño del archivo del modelo no determina cómo repartir los datos.",
-        "No influye: La versión de la librería no cambia las necesidades estadísticas del problema.",
+        "No influye: La semilla controla qué filas concretas caen en cada bloque, no la proporción adecuada.",
+        "No influye: La estrategia de búsqueda de hiperparámetros corre sobre validación, pero no define el tamaño óptimo de Test.",
       ],
     },
 
@@ -719,7 +719,7 @@ export const ML_U5_T1: StudyTopic = {
         "Caso práctico: En las curvas de aprendizaje, el error de Train (34 %) y el de Validation (36 %) convergen muy pegados en un nivel alto. Un compañero sugiere etiquetar el triple de filas. ¿Qué decides?",
       options: [
         "Aceptar la propuesta porque aumentar el volumen de datos siempre corrige cualquier sesgo alto.",
-        "Descartarlo: indica underfitting; conviene subir capacidad o mejorar las variables.",
+        "Descartarlo: sugiere underfitting (o ruido irreducible); conviene subir capacidad o variables.",
         "Subir la regularización L2 para penalizar los pesos y reducir todavía más la pequeña brecha.",
         "Recortar la profundidad del modelo porque las curvas revelan memorización del ruido de Train.",
       ],
@@ -773,19 +773,19 @@ export const ML_U5_T1: StudyTopic = {
       prompt:
         "En K-Fold Cross-Validation, ¿qué compromiso existe entre usar un valor de K pequeño frente a un valor de K grande?",
       options: [
-        "K pequeño abarata coste pero sube sesgo; K grande sube coste y posible variabilidad.",
-        "K pequeño elimina el sesgo por completo, mientras que K grande siempre reduce la varianza a cero.",
-        "K grande reduce el tiempo total de cómputo porque cada fold contiene muchas menos observaciones.",
-        "K pequeño obliga a entrenar cada muestra varias veces en validación y solo una en entrenamiento.",
+        "K pequeño abarata el cómputo pero eleva el sesgo; K grande sube coste y posible variabilidad.",
+        "K pequeño reduce el sesgo por entrenar en menos folds, mientras K grande reduce el coste total.",
+        "K grande reduce el tiempo total de cómputo porque cada fold de validación es mucho más pequeño.",
+        "K pequeño evalúa cada muestra varias veces en validación y K grande la evalúa solo una vez.",
       ],
       correctIndex: 0,
       explanation:
         "K pequeño cuesta menos pero entrena cada modelo con menos datos (mayor sesgo); K grande aprovecha más datos por fold, pero eleva el coste computacional y puede incrementar la variabilidad.",
       optionRationales: [
         "Correcta: Menos folds reducen coste pero entrenan con menos datos (más sesgo); más folds cuestan más y pueden subir la variabilidad.",
-        "Incorrecta: Es justo al revés: K pequeño puede aumentar el sesgo, y K grande nunca elimina la varianza a cero.",
-        "Incorrecta: K grande implica entrenar más modelos (y más grandes), aumentando el tiempo total de cómputo.",
-        "Incorrecta: En K-Fold cada muestra valida exactamente 1 vez y entrena K−1 veces, no al revés.",
+        "Incorrecta: Es justo al revés: K pequeño entrena con menos datos (más sesgo) y K grande eleva el coste total.",
+        "Incorrecta: Aunque cada bloque de validación sea menor, entrenar K modelos con más filas eleva el cómputo total.",
+        "Incorrecta: En cualquier K-Fold cada observación valida exactamente 1 vez y entrena K−1 veces.",
       ],
     },
     {
@@ -928,21 +928,21 @@ export const ML_U5_T1: StudyTopic = {
       variants: [
         {
           prompt:
-            "Caso práctico: Un sensor predice fallos críticos en turbinas de avión. Omitir un fallo real (FN) puede causar un accidente, mientras que una falsa alarma (FP) solo cuesta una inspección rutinaria de 10 minutos. ¿Qué métrica priorizas?",
+            "Caso práctico: Comparas dos clasificadores de fraude con sus umbrales actuales. El equipo puede revisar como máximo 120 alertas al día. El Modelo A detecta 80 fraudes y genera 40 falsas alarmas; el Modelo B detecta 95 fraudes y genera 85 falsas alarmas. ¿Qué decisión es coherente sin cambiar los umbrales?",
           options: [
-            "Recall (TPR), porque maximiza la detección de fallos reales reduciendo los FN.",
-            "Precision, porque reduce el número total de inspecciones rutinarias preventivas.",
-            "Accuracy, porque garantiza equilibrio automático cuando los fallos son muy raros.",
-            "Especificidad, porque únicamente mide qué proporción de fallos críticos se detectan.",
+            "Elegir el Modelo A: captura el máximo de fraudes posible dentro del tope de 120 alertas (80+40).",
+            "Elegir el Modelo B: detecta 15 fraudes más (mayor Recall), sin importar que emita 180 alertas.",
+            "Elegir el Modelo B: su Precision (95/180) es mayor que la del Modelo A (80/120) en el umbral actual.",
+            "Descartar ambos: sin conocer el número exacto de verdaderos negativos no se puede medir la carga diaria.",
           ],
           correctIndex: 0,
           explanation:
-            "Igual que en cribado médico, cuando dejar pasar un positivo real (FN) tiene un coste catastrófico frente a una revisión barata (FP), la prioridad es maximizar Recall = VP / (VP + FN).",
+            "La carga operativa diaria es VP + FP (total de alertas positivas). El Modelo A emite 80 + 40 = 120 alertas (encaja en capacidad con 66,7 % de Precision), mientras B emite 95 + 85 = 180 alertas (desborda el equipo). Para usar B habría que subir su umbral primero.",
           optionRationales: [
-            "Correcta: Recall minimiza los falsos negativos (fallos críticos sin detectar).",
-            "Incorrecta: Precision prioriza evitar falsas alarmas (FP), pero aquí una inspección rápida es asumible.",
-            "Incorrecta: Accuracy ignora costes asimétricos y falla cuando los incidentes son poco frecuentes.",
-            "Incorrecta: Especificidad mide el descarte de negativos sanos VN/(VN+FP), no la detección de fallos reales.",
+            "Correcta: A emite 120 alertas exactas (cumple capacidad) y logra 66,7 % de Precision frente al 52,8 % de B.",
+            "Incorrecta: Aunque B tiene mayor Recall, 180 alertas/día superan en un 50 % la capacidad máxima de revisión.",
+            "Incorrecta: Al revés — Precision de A es 80/120 = 66,7 %, superior al 95/180 = 52,8 % de B.",
+            "Incorrecta: La carga de revisión diaria depende solo de los predichos positivos (VP + FP), no de VN.",
           ],
         },
       ],
@@ -966,9 +966,9 @@ export const ML_U5_T1: StudyTopic = {
       explanation:
         "Precision = VP / (VP + FP) mide la pureza de las predicciones positivas y cobra protagonismo cuando una falsa alarma (FP) resulta muy costosa.",
       optionRationales: [
-        "Correcta: Precision = VP/(VP+FP) asegura que casi todas las tarjetas bloqueadas sean realmente fraude, minimizando FP.",
+        "Correcta: Precision = VP/(VP+FP) vigila la proporción de bloqueos erróneos entre las tarjetas bloqueadas.",
         "Incorrecta: Recall = VP/(VP+FN) no incluye FP en su fórmula; solo mide cuántos fraudes reales se detectan.",
-        "Incorrecta: Balanced Accuracy promedia el acierto de ambas clases, pero no se centra específicamente en minimizar FP.",
+        "Incorrecta: Balanced Accuracy promedia el acierto de ambas clases, pero no se centra específicamente en la pureza de las alertas.",
         "Incorrecta: R² es una métrica de regresión continua, no de clasificación binaria.",
       ],
     },
@@ -982,7 +982,7 @@ export const ML_U5_T1: StudyTopic = {
         "¿Qué aporta una métrica basada en probabilidades como Log Loss frente a métricas de clase dura como Accuracy o F1?",
       options: [
         "Permite evaluar un modelo sin necesidad de conocer nunca las etiquetas reales del test.",
-        "Evalúa la confianza predicha, castigando fuerte equivocarse con alta seguridad.",
+        "Evalúa calidad probabilística (discriminación y calibración) castigando errores seguros.",
         "Garantiza automáticamente que el clasificador quede libre de sesgo ante desbalanceo.",
         "Selecciona por sí sola el umbral operativo óptimo sin tener en cuenta costes de negocio.",
       ],
@@ -991,7 +991,7 @@ export const ML_U5_T1: StudyTopic = {
         "Log Loss evalúa probabilidades continuas: equivocarse asignando p = 0,98 recibe una penalización muchísimo mayor que equivocarse con p = 0,55.",
       optionRationales: [
         "Incorrecta: Log Loss es una métrica supervisada y requiere siempre comparar probabilidades contra las etiquetas reales.",
-        "Correcta: Evalúa qué tan bien calibrada está la confianza del modelo, penalizando fuerte errores muy seguros.",
+        "Correcta: Evalúa calidad probabilística (discriminación y calibración), penalizando fuerte errores muy seguros.",
         "Incorrecta: Ninguna métrica elimina por sí sola el sesgo o desbalanceo del conjunto de datos.",
         "Incorrecta: Al igual que ROC-AUC, Log Loss no fija el umbral operativo final de negocio.",
       ],
@@ -1110,21 +1110,21 @@ export const ML_U5_T1: StudyTopic = {
       variants: [
         {
           prompt:
-            "Caso práctico: En un hospital analizas una enfermedad rara (0,3 % de prevalencia). Dos modelos empatan con ROC-AUC = 0,95, pero uno genera cuatro veces más falsas alarmas. ¿Qué curva distingue mejor al ganador?",
+            "Caso práctico: En un cribado de enfermedad rara (100 enfermos y 9.900 sanos), un modelo detecta 50 enfermos (VP=50) y genera 100 falsos positivos (FP=100). ¿Qué muestran sus métricas en este punto operativo?",
           options: [
-            "La curva de aprendizaje de entrenamiento, porque solo evalúa el sesgo sobre Train.",
-            "La matriz de correlación entre variables, porque sustituye a las métricas de clase.",
-            "La curva Precision-Recall (PR-AUC), porque mide Precision sin diluirse con los VN.",
-            "El error cuadrático medio (MSE), porque castiga al cuadrado las clases minoritarias.",
+            "FPR bajo (~1,0 %) pese a que solo 1 de cada 3 alertas es real (Precision = 33,3 %).",
+            "FPR muy alto (50 %) acompañado de una Precision aceptable del 66,7 % sobre los enfermos.",
+            "Precision del 50 % (100 FP frente a 100 enfermos reales) y Recall del 100 %.",
+            "Un ROC-AUC garantizado de 0,99 a partir de este único punto de umbral operativo.",
           ],
-          correctIndex: 2,
+          correctIndex: 0,
           explanation:
-            "Con 99,7 % de sanos (VN enormes), el eje X de ROC (FPR = FP/(FP+VN)) apenas se mueve ante falsas alarmas. PR-AUC se enfoca en Precision y Recall sin usar VN, mostrando claramente quién genera menos falsas alarmas.",
+            "FPR = 100 / 9.900 ≈ 1,0 % parece diminuto porque los 9.800 VN diluyen el denominador; pero Precision = 50 / (50 + 100) = 33,3 % (dos de cada tres alertas son falsas). Por eso en desbalance extremo PR-AUC es mucho más informativa que mirar solo FPR.",
           optionRationales: [
-            "Incorrecta: La curva de entrenamiento no mide rendimiento real fuera de muestra ni falsas alarmas.",
-            "Incorrecta: La correlación entre features no evalúa el rendimiento de un clasificador.",
-            "Correcta: PR-AUC ignora los VN masivos y refleja directamente el impacto de las falsas alarmas en Precision.",
-            "Incorrecta: MSE es una métrica de regresión continua, no de clasificación con clases raras.",
+            "Correcta: FPR = 100/9900 ≈ 1 % mientras Precision = 50/150 = 33,3 %; ilustra por qué los VN ocultan las falsas alarmas.",
+            "Incorrecta: FPR divide FP entre todos los negativos reales (9.900), no entre los positivos; y Precision es 50/150 = 33,3 %.",
+            "Incorrecta: El denominador de Precision es VP + FP (50 + 100 = 150), no los 100 enfermos totales; Recall es 50/100 = 50 %.",
+            "Incorrecta: Un solo punto operativo nunca determina el área completa bajo la curva ROC (AUC).",
           ],
         },
       ],
@@ -1250,7 +1250,7 @@ export const ML_U5_T1: StudyTopic = {
       options: [
         "Antes de dividir los folds para que todo el dataset quede equilibrado desde el inicio.",
         "Únicamente sobre el conjunto de Test para garantizar que ambas clases pesen lo mismo.",
-        "Solo sobre los datos de entrenamiento dentro de cada fold, sin tocar validación.",
+        "Exclusivamente sobre los datos de entrenamiento de cada fold, sin tocar validación ni test.",
         "Nunca hace falta si ya utilizas Stratified K-Fold, porque estratificar equilibra las clases.",
       ],
       correctIndex: 2,
@@ -1322,21 +1322,21 @@ export const ML_U5_T1: StudyTopic = {
       topic: "Selección práctica más allá de la media",
       difficulty: 2,
       prompt:
-        "Caso práctico: En validación cruzada, el Modelo A logra F1 = 0,84 ± 0,02 (rápido e interpretable) y el Modelo B logra F1 = 0,85 ± 0,08 (muy lento y caja negra). ¿Qué decisión es más sólida?",
+        "Caso práctico: En validación cruzada para un scoring bancario regulado (requiere explicabilidad y baja latencia), el Modelo A logra F1 = 0,84 ± 0,02 (lineal, 2 ms) y el Modelo B logra F1 = 0,85 ± 0,08 (ensamble pesado, 180 ms). ¿Qué decisión es más sólida?",
       options: [
-        "Elegir el Modelo B porque en ML siempre debe seleccionarse la media más alta sin excepciones.",
-        "Elegir el Modelo A: la mejora media es mínima pero A es mucho más estable, rápido y explicable.",
-        "Evaluar ambos modelos diez veces sobre el conjunto de Test hasta desempatar con certeza.",
-        "Descartar los dos algoritmos porque una diferencia de 0,01 implica fuga de datos segura.",
+        "Elegir el Modelo B porque en validación cruzada su F1 medio es superior en un punto porcentual.",
+        "Elegir el Modelo A porque ofrece casi igual F1 con mucha mayor estabilidad, rapidez y explicabilidad.",
+        "Desempatar reentrenando ambos modelos con distintos hiperparámetros mirando el conjunto de Test.",
+        "Combinar las predicciones de A y B promediando probabilidades para garantizar latencia menor a 2 ms.",
       ],
       correctIndex: 1,
       explanation:
-        "Seleccionar un modelo exige valorar estabilidad (dispersión), eficiencia, complejidad e interpretabilidad, no solo perseguir una mejora marginal de la media.",
+        "Seleccionar un modelo exige equilibrar rendimiento medio, estabilidad entre folds (±0,02 vs ±0,08), latencia y requisitos de explicabilidad, no perseguir una mejora marginal de 0,01 a costa de alta varianza y opacidad.",
       optionRationales: [
-        "Incorrecta: Mirar solo la media ignora que B tiene 4 veces más dispersión (±0,08), mayor coste y menor explicabilidad.",
-        "Correcta: A rinde casi igual en media (0,84 vs 0,85) pero es mucho más estable, eficiente e interpretable.",
-        "Incorrecta: Iterar diez veces sobre Test contamina la evaluación final y rompe su independencia.",
-        "Incorrecta: Una diferencia de 0,01 entre modelos es totalmente normal y no implica data leakage.",
+        "Incorrecta: Una ventaja media de 0,01 con 4 veces más dispersión (±0,08) puede desaparecer en producción e incumple latencia y explicabilidad.",
+        "Correcta: A rinde prácticamente igual en media pero es mucho más estable, rápido y explicable para un entorno regulado.",
+        "Incorrecta: Ajustar o desempatar mirando Test contamina la evaluación final y rompe su independencia.",
+        "Incorrecta: Un ensamble de A y B suma la latencia y complejidad de B (≥ 180 ms) y pierde interpretabilidad.",
       ],
     },
     {

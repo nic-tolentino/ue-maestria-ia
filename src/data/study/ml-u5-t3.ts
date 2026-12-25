@@ -68,7 +68,7 @@ export const ML_U5_T3: StudyTopic = {
       title:
         "Arquitectura del pipeline: validación de datos, preprocesamiento y evaluación",
       intuition:
-        "Un pipeline de entrenamiento organiza el proceso en etapas con entradas, salidas y criterios de éxito explícitos (sin dependencias ocultas): ingesta → validación de datos → preprocesamiento → división → entrenamiento → evaluación → validación del candidato → registro de métricas y persistencia de artefactos.",
+        "Un pipeline de entrenamiento organiza el proceso en etapas con entradas, salidas y criterios de éxito explícitos (sin dependencias ocultas): ingesta → validación del contrato de datos (y formatos deterministas) → división Train/Val/Test → ajuste del preprocesamiento solo en Train → transformación de Val/Test → entrenamiento → evaluación → validación del candidato → registro de métricas y persistencia de artefactos.",
       keyConcepts: [
         {
           term: "Ingesta y contrato de datos (Data contract)",
@@ -112,7 +112,7 @@ export const ML_U5_T3: StudyTopic = {
       number: "3",
       title: "Automatización de pruebas en Machine Learning (5 tipos)",
       intuition:
-        "En software tradicional basta probar código determinista, pero un sistema de Machine Learning también puede romperse silenciosamente por datos corruptos, degradación estadística del modelo o consumo excesivo de memoria y latencia. Un pipeline fiable ejecuta cinco categorías de pruebas usando datasets reducidos pero representativos para fallar rápido y de forma visible.",
+        "Además de las pruebas clásicas del software (código, integración y rendimiento), un sistema de Machine Learning introduce modos de fallo estadísticos y dependientes de los datos que pueden degradar el modelo en silencio. Un pipeline fiable ejecuta cinco categorías de pruebas usando datasets reducidos pero representativos para fallar rápido y de forma visible.",
       keyConcepts: [
         {
           term: "Las cinco categorías de pruebas en ML",
@@ -166,7 +166,7 @@ export const ML_U5_T3: StudyTopic = {
         {
           term: "Gestión de configuraciones (YAML / JSON)",
           detail:
-            "Separa la lógica del pipeline de sus parámetros (rutas, variables, algoritmo, hiperparámetros, semillas, métricas, umbrales y recursos). Debe validarse antes de ejecutar para detectar combinaciones inválidas con un error claro.",
+            "Separa la lógica del pipeline de sus parámetros (rutas, variables, algoritmo, hiperparámetros, semillas, métricas, umbrales y recursos), permitiendo reutilizar el mismo código en múltiples experimentos. Al versionarse, revisarse y validarse antes de ejecutar, resulta más segura y auditable que modificar constantes en el código.",
         },
         {
           term: "Seguimiento de experimentos (Experiment tracking)",
@@ -204,12 +204,12 @@ export const ML_U5_T3: StudyTopic = {
         {
           term: "Grafo acíclico dirigido (DAG) y dependencias",
           detail:
-            "Los nodos son tareas y las aristas indican dependencias: una tarea solo se ejecuta si sus predecesoras terminan bien (si falla la validación de datos, el entrenamiento no arranca). Permite paralelismo, alertas, timeouts y reanudar desde etapas concretas.",
+            "Los nodos representan tareas y las aristas las dependencias entre ellas; el orquestador aplica políticas de ejecución (lo habitual es no iniciar una etapa si falló una predecesora, p. ej. bloquear el entrenamiento si falla la validación de datos). Permite paralelismo, alertas, timeouts y reanudar desde etapas concretas.",
         },
         {
-          term: "Política de reintentos (Retries)",
+          term: "Política de reintentos (Retries) e idempotencia",
           detail:
-            "Los reintentos se reservan EXCLUSIVAMENTE para errores transitorios (fuente temporalmente inaccesible, microcorte de red). Ante un esquema inválido o configuración incompatible se debe bloquear, alertar y corregir, nunca reintentar.",
+            "Los reintentos se reservan para errores transitorios (fuente temporalmente inaccesible, microcorte de red); ante un esquema inválido o configuración incompatible se bloquea y alerta. Para que un reintento sea seguro (p. ej. si una tarea escribió resultados pero perdió conexión antes de confirmar), las tareas deben ser idempotentes para no duplicar registros ni artefactos.",
         },
         {
           term: "Planificación y activadores (Triggers)",
@@ -365,7 +365,7 @@ export const ML_U5_T3: StudyTopic = {
         "¿Qué afirmación describe mejor qué aporta automatizar el entrenamiento de Machine Learning?",
       options: [
         "Elimina por completo la supervisión humana al delegar todas las aprobaciones en el código.",
-        "Convierte el conocimiento tácito en reglas ejecutables con etapas y artefactos trazables.",
+        "Convierte el conocimiento tácito en reglas ejecutables con etapas y artefactos auditables.",
         "Prohíbe usar notebooks en exploración porque generan sesgos estadísticos en los hiperparámetros.",
         "Sustituye la validación de datos por reintentos automáticos hasta que el entrenamiento converge.",
       ],
@@ -389,19 +389,19 @@ export const ML_U5_T3: StudyTopic = {
       prompt:
         "Caso práctico: Un compañero te pasa un notebook con F1 = 0,89, pero al ejecutarlo de arriba a abajo en tu portátil obtienes 0,74 y errores de archivo no encontrado. ¿Qué problema clásico refleja?",
       options: [
-        "Estado oculto por orden de celdas, rutas locales y dependencias sin documentar.",
-        "Falta de paralelismo en GPU que obliga a migrar inmediatamente a un clúster de Kubernetes.",
-        "Uso excesivo de archivos YAML externos que impide leer variables en memoria del notebook.",
-        "Sobreajuste del registro de modelos al almacenar demasiados artefactos históricos previos.",
+        "Estado oculto por orden de celdas ejecutadas, rutas locales y dependencias sin documentar.",
+        "Diferencias de precisión numérica por paralelismo no determinista entre dos modelos de CPU.",
+        "Sobrescritura automática del snapshot versionado en DVC al abrir el archivo en otro equipo.",
+        "Rechazo del modelo por parte del registro de artefactos al superar el umbral baseline + δ.",
       ],
       correctIndex: 0,
       explanation:
         "Los notebooks usados como artefacto operativo suelen ocultar estado en memoria (celdas corridas fuera de orden), rutas locales y dependencias sin documentar, rompiendo la reproducibilidad.",
       optionRationales: [
         "Correcta: Orden de celdas, estado oculto, rutas locales y dependencias implícitas son exactamente las limitaciones clásicas de los notebooks.",
-        "Incorrecta: El fallo de reproducibilidad y rutas locales no tiene nada que ver con paralelismo en GPU ni Kubernetes.",
-        "Incorrecta: Externalizar configuración en YAML justamente resuelve el problema, no lo provoca.",
-        "Incorrecta: Un registro de modelos no causa diferencias al reejecutar celdas ni errores de rutas locales.",
+        "Incorrecta: Las diferencias de hardware provocan variaciones menores, no caídas bruscas de 0,15 en F1 ni errores de archivo no encontrado.",
+        "Incorrecta: DVC versiona datos con hashes inmutables y no sobrescribe snapshots al abrir un notebook.",
+        "Incorrecta: El registro de modelos evalúa candidatos tras entrenar; no explica errores de rutas ni diferencias al reejecutar celdas.",
       ],
     },
     {
@@ -599,8 +599,8 @@ export const ML_U5_T3: StudyTopic = {
         "Semillas aleatorias utilizadas",
         "Dependencias y versiones de librerías / entorno",
         "Hardware relevante y tiempo de ejecución",
-        "El color del tema visual del editor de código",
-        "El nombre del navegador con el que se abrió el notebook",
+        "Únicamente las etiquetas reales del conjunto de Test ya transformado",
+        "El número de reintentos que aplicaría un balanceador web en inferencia",
       ],
       correctIndices: [0, 1, 2, 3, 4],
       explanation:
@@ -611,8 +611,8 @@ export const ML_U5_T3: StudyTopic = {
         "Correcta: Registrar semillas reduce la variabilidad entre ejecuciones.",
         "Correcta: Cambios en versiones de librerías o drivers pueden alterar resultados.",
         "Correcta: El hardware (CPU/GPU) y el tiempo ayudan a explicar variaciones y costes.",
-        "No influye: La apariencia del editor no afecta al proceso de entrenamiento.",
-        "No influye: El navegador empleado no forma parte del entorno de ejecución del modelo.",
+        "No corresponde: Debe versionarse el dataset/snapshot completo de origen, no solo etiquetas transformadas de Test.",
+        "No corresponde: Las políticas HTTP de inferencia pertenecen a operación/despliegue, no a la reproducibilidad del entrenamiento.",
       ],
     },
 
@@ -653,7 +653,7 @@ export const ML_U5_T3: StudyTopic = {
         "Caso práctico: Tras un cambio en el código, un test ejecuta todo el flujo con un dataset pequeño (preprocesar, entrenar, evaluar, serializar y recargar el modelo) y además alerta que la latencia de inferencia se duplicó. ¿Qué dos pruebas actuaron?",
       options: [
         "Pruebas de datos y pruebas de código determinista sobre el diccionario de variables.",
-        "Integración (flujo completo) y rendimiento (regresión de latencia).",
+        "Pruebas de integración (encaje completo del flujo) y de rendimiento (regresión de latencia).",
         "Pruebas de contrato de datos y pruebas de versionado de hiperparámetros en YAML.",
         "Pruebas de modelo estadístico y pruebas de reentrenamiento automático en producción.",
       ],
@@ -766,19 +766,19 @@ export const ML_U5_T3: StudyTopic = {
       prompt:
         "En un sistema de seguimiento de experimentos (experiment tracking), ¿por qué se deben conservar también los runs fallidos o descartados?",
       options: [
-        "Porque los runs fallidos se promueven automáticamente como baseline si falta memoria.",
-        "Conservan el contexto completo, evitan repetir errores y permiten auditar decisiones.",
-        "Porque MLflow y DVC bloquean cualquier entrenamiento nuevo si borras una ejecución con error.",
-        "Porque solo a partir de runs fallidos se puede calcular la matriz de confusión del ganador.",
+        "Porque se utilizan para reentrenar automáticamente el baseline cuando hay deriva de datos.",
+        "Porque conservan el contexto completo, evitan repetir errores y permiten auditar decisiones.",
+        "Porque sin runs fallidos el registro de modelos no puede asignar un ID único al ganador.",
+        "Porque las métricas de los runs fallidos se promedian con el ganador para medir estabilidad.",
       ],
       correctIndex: 1,
       explanation:
         "El seguimiento no consiste solo en guardar la mejor métrica: registrar también los experimentos fallidos conserva el contexto completo, evita repetir callejones sin salida y audita por qué se eligió el ganador.",
       optionRationales: [
-        "Incorrecta: Un run fallido nunca se promueve como baseline.",
+        "Incorrecta: Un run fallido no se utiliza para reentrenar ni reemplazar el baseline.",
         "Correcta: Guardar runs fallidos documenta qué ya se probó, ahorra cómputo repetido y refuerza la auditoría.",
-        "Incorrecta: Es una buena práctica metodológica, no un bloqueo técnico obligatorio de MLflow o DVC.",
-        "Incorrecta: La matriz de confusión del ganador se calcula sobre sus propias predicciones en evaluación.",
+        "Incorrecta: El registro de modelos asigna IDs únicos a cada candidato de forma independiente de los fallos previos.",
+        "Incorrecta: La estabilidad se mide entre folds del mismo modelo, nunca promediando con configuraciones fallidas.",
       ],
     },
     {
@@ -917,7 +917,7 @@ export const ML_U5_T3: StudyTopic = {
         "Caso práctico: Un activador semanal dispara el reentrenamiento automático con nuevos datos y el pipeline finaliza sin errores. ¿Debe promoverse automáticamente el nuevo modelo?",
       options: [
         "Sí, porque cualquier modelo entrenado con datos más recientes supera siempre al anterior.",
-        "No: genera un candidato que debe superar el baseline y revisión si hay alto impacto.",
+        "No: genera un candidato evaluado que debe superar el baseline y revisión si hay alto impacto.",
         "Sí, siempre que el orquestador no haya necesitado ningún reintento durante la fase de ingesta.",
         "No, pero solo si los datos nuevos ocupan menos espacio en disco que el lote anterior.",
       ],
@@ -944,8 +944,8 @@ export const ML_U5_T3: StudyTopic = {
         "Llegada de nuevos datos",
         "Cambio de variables o de configuración",
         "Solicitud manual o señal externa",
-        "Cada vez que un usuario abre el archivo YAML en modo lectura",
-        "De forma aleatoria sin documentar para aumentar la exploración",
+        "Cada vez que una prueba unitaria de código se ejecuta en integración continua",
+        "Tras cada predicción individual servida en producción sin esperar validación de lote",
       ],
       correctIndices: [0, 1, 2, 3],
       explanation:
@@ -955,8 +955,8 @@ export const ML_U5_T3: StudyTopic = {
         "Correcta: La llegada de un nuevo lote validado puede disparar el flujo.",
         "Correcta: Actualizar variables o configuración justifica lanzar un nuevo run trazable.",
         "Correcta: Una solicitud manual o señal externa (p. ej. alerta de degradación) es un trigger válido.",
-        "No corresponde: Leer un archivo de configuración no modifica nada ni debe lanzar entrenamientos.",
-        "No corresponde: Todo activador debe ser explícito y estar documentado, nunca arbitrario.",
+        "No corresponde: Las pruebas unitarias validan lógica en CI con datos pequeños; no deben disparar reentrenamientos completos.",
+        "No corresponde: Reentrenar por cada inferencia individual sin validar lotes ni costes es inviable en un pipeline batch.",
       ],
     },
     {
@@ -1020,25 +1020,26 @@ export const ML_U5_T3: StudyTopic = {
     {
       id: "ml-u5-t3-s6-q2",
       type: "mcq",
+      isScenario: true,
       sectionId: "herramientas-buenas-practicas",
-      topic: "Significado de tareas idempotentes en automatización",
+      topic: "Idempotencia ante reintentos de escritura en lotes",
       difficulty: 2,
       prompt:
-        "Entre las buenas prácticas de automatización se recomienda que las tareas del pipeline sean «idempotentes» siempre que sea posible. ¿Qué significa?",
+        "Caso práctico: Una tarea del pipeline escribe las predicciones de un lote en la tabla de salida, pero pierde la conexión justo antes de confirmar el éxito y el orquestador la reintenta. ¿Qué diseño garantiza idempotencia y evita duplicados?",
       options: [
-        "Que cada tarea debe ejecutarse en menos de un segundo sin importar el tamaño del dataset.",
-        "Que cada tarea se entrena sin semillas fijas para explorar soluciones distintas en cada ejecución.",
-        "Repetir una tarea con las mismas entradas produce el mismo estado limpio sin duplicados.",
-        "Que las tareas pueden omitir las pruebas de integración cuando el entrenamiento usa GPU.",
+        "Añadir (append) las filas nuevas al final de la tabla conservando la misma semilla aleatoria.",
+        "Escribir cada intento en una carpeta nueva etiquetada con la marca temporal de ejecución.",
+        "Actualizar o sobrescribir por clave única de lote y observación (upsert / reemplazo de partición).",
+        "Aumentar el timeout de red de la tarea para reducir la probabilidad de que ocurra un reintento.",
       ],
       correctIndex: 2,
       explanation:
-        "Una tarea idempotente puede reejecutarse (por ejemplo tras un fallo transitorio o reanudación) con las mismas entradas generando el mismo estado esperado, sin duplicar registros ni corromper salidas.",
+        "Una tarea idempotente produce el mismo estado limpio al repetirse con las mismas entradas. Usar upsert por clave única o reemplazo atómico de la partición del lote evita duplicar registros tras un reintento.",
       optionRationales: [
-        "Incorrecta: La idempotencia trata sobre consistencia al repetir la tarea, no sobre velocidad de ejecución.",
-        "Incorrecta: Lo contrario: busca resultados predecibles y limpios al reejecutar.",
-        "Correcta: Permite reintentar o reanudar etapas con seguridad sin duplicar datos ni romper artefactos.",
-        "Incorrecta: No guarda relación con omitir pruebas ni con el uso de GPU.",
+        "Incorrecta: Hacer append al reintentar duplica todas las predicciones del lote aunque la semilla sea idéntica.",
+        "Incorrecta: Crear una carpeta distinta por hora deja múltiples copias del mismo lote y rompe la unicidad de salida.",
+        "Correcta: Sobrescribir la partición o hacer upsert por clave única hace que 1 o N intentos dejen exactamente el mismo estado.",
+        "Incorrecta: Subir el timeout reduce algunos cortes, pero no garantiza idempotencia cuando el reintento finalmente sucede.",
       ],
     },
     {
@@ -1049,21 +1050,21 @@ export const ML_U5_T3: StudyTopic = {
       topic: "Elegir herramienta según necesidad (MLflow, DVC, Airflow, Kubeflow)",
       difficulty: 1,
       prompt:
-        "Caso práctico: Quieres versionar archivos grandes de datasets junto con Git y definir etapas reproducibles del pipeline desde la terminal, sin montar un clúster Kubernetes. ¿Qué herramienta encaja directamente con ese foco?",
+        "Caso práctico: Quieres versionar datasets grandes junto a Git y definir etapas reproducibles del pipeline desde el repositorio, sin montar un clúster Kubernetes ni un servidor dedicado de planificación DAG. ¿Qué herramienta encaja mejor?",
       options: [
-        "DVC, orientado al versionado de datos y pipelines reproducibles.",
-        "Kubeflow Pipelines, pensado para pipelines de ML distribuidos sobre Kubernetes.",
-        "Un notebook manual con rutas locales y comentarios Markdown entre celdas.",
-        "Únicamente un archivo de texto plano sin hashes ni registro de métricas.",
+        "DVC, orientado al versionado de datos y pipelines reproducibles vinculados a Git.",
+        "Kubeflow Pipelines, enfocado en pipelines de ML distribuidos sobre Kubernetes.",
+        "Apache Airflow, centrado en orquestación general de DAGs, horarios y alertas.",
+        "MLflow, enfocado principalmente en seguimiento de experimentos y registro de modelos.",
       ],
       correctIndex: 0,
       explanation:
-        "DVC se orienta específicamente al versionado de datos y a pipelines reproducibles. MLflow se centra en seguimiento de experimentos y registro de modelos; Airflow en orquestación general de DAGs; Kubeflow en pipelines sobre Kubernetes.",
+        "DVC se orienta específicamente al versionado de datos junto a Git y a pipelines reproducibles. MLflow cubre seguimiento de experimentos y registro de modelos; Airflow orquesta DAGs y calendarios; Kubeflow ejecuta pipelines sobre Kubernetes.",
       optionRationales: [
-        "Correcta: DVC cubre justo el versionado de datos y pipelines reproducibles sin requerir Kubernetes.",
+        "Correcta: DVC cubre justo el versionado de datasets junto a Git y etapas reproducibles sin requerir Kubernetes ni scheduler externo.",
         "Incorrecta: Kubeflow está diseñado específicamente para ejecutar pipelines distribuidos sobre Kubernetes.",
-        "Incorrecta: Un notebook manual con rutas locales rompe la reproducibilidad.",
-        "Incorrecta: Un archivo de texto sin hashes ni trazabilidad no versiona datos ni define pipelines.",
+        "Incorrecta: Airflow es un orquestador de DAGs y calendarios, no una herramienta de versionado de datos junto a Git.",
+        "Incorrecta: MLflow destaca en experiment tracking y model registry, pero no sustituye el versionado de datos estilo Git de DVC.",
       ],
     },
     {

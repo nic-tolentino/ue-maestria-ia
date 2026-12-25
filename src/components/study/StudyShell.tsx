@@ -40,10 +40,11 @@ import {
   getTopicMetrics,
   gradeStudyCard,
   loadStudyStore,
+  recordPretestExposure,
   recordTopicViewed,
   saveStudyStore,
   setPackUnlocked,
-  type AnswerConfidence,
+  type GradeCardOptions,
   type MasteryStatus,
   type StudyGrade,
   type StudyProgressStore,
@@ -86,11 +87,11 @@ interface ActivePracticeSession {
 
 function scorePillClass(status: MasteryStatus): string {
   switch (status) {
-    case "Dominado":
+    case "Sólido":
       return "border-emerald-200 bg-emerald-50 text-emerald-800";
-    case "Consolidando":
+    case "En progreso":
       return "border-sky-200 bg-sky-50 text-sky-800";
-    case "Aprendiendo":
+    case "Inicial":
       return "border-amber-200 bg-amber-50 text-amber-900";
     default:
       return "border-slate-200 bg-slate-50 text-slate-500";
@@ -322,13 +323,16 @@ export function StudyShell({
   );
 
   const handleGradeCard = useCallback(
-    (cardId: string, grade: StudyGrade, confidence?: AnswerConfidence) => {
+    (cardId: string, grade: StudyGrade, options?: GradeCardOptions) => {
       setStore((prev) => {
-        const next = gradeStudyCard(prev, cardId, grade, new Date(), confidence);
+        const next = gradeStudyCard(prev, cardId, grade, new Date(), options);
         saveStudyStore(next);
         scheduleBackgroundSync(next);
         return next;
       });
+
+      // Do NOT pollute community failure telemetry with lucky guesses ("Adiviné")
+      if (options?.isGuess) return;
 
       // Optimistically update local community stats & persist anonymously
       setCardStats((prev) => {
@@ -368,6 +372,32 @@ export function StudyShell({
     },
     [scheduleBackgroundSync],
   );
+
+  const handleRecordPretestExposure = useCallback(
+    (cardIds: string[]) => {
+      setStore((prev) => {
+        const next = recordPretestExposure(prev, cardIds);
+        saveStudyStore(next);
+        scheduleBackgroundSync(next);
+        return next;
+      });
+    },
+    [scheduleBackgroundSync],
+  );
+
+  const resolveTheoryTarget = useCallback((item: PracticeQueueItem) => {
+    if (item.topic) return { topic: item.topic, sectionId: item.card.sectionId };
+    if (!item.pack) return null;
+    const matchTopic = STUDY_TOPICS.find(
+      (t) =>
+        t.courseId === item.pack!.courseId &&
+        t.unitNumber === item.pack!.unitNumber &&
+        t.sections.some((s) => s.id === item.card.sectionId),
+    );
+    return matchTopic
+      ? { topic: matchTopic, sectionId: item.card.sectionId }
+      : null;
+  }, []);
 
   const handleImportStore = useCallback(
     (next: StudyProgressStore) => {
@@ -1023,17 +1053,17 @@ export function StudyShell({
                       type="button"
                       onClick={() => setShowFsrsInfo(true)}
                       className="inline-flex items-center gap-1.5 text-left font-semibold text-slate-700 transition hover:text-indigo-700"
-                      title="Haz clic para ver cómo funciona FSRS y el porcentaje de dominio"
+                      title="Estimación si no vuelves a repasar. Las tarjetas sin evaluar cuentan como 0."
                     >
                       <span>
-                        Dominio:{" "}
+                        Recuerdo estimado en el examen:{" "}
                         <strong className="font-mono text-slate-950">
-                          {activeTopicMetrics.masteryPct} %
+                          {activeTopicMetrics.examRecallPct} %
                         </strong>{" "}
                         <span className="text-slate-500">
-                          ({activeTopicMetrics.status} ·{" "}
-                          {activeTopicMetrics.seenCount}/
-                          {activeTopicMetrics.totalCards})
+                          {activeTopicMetrics.seenCount > 0
+                            ? `(Recuerdo hoy ${activeTopicMetrics.todayRecallPct} % · Cobertura ${activeTopicMetrics.seenCount}/${activeTopicMetrics.totalCards})`
+                            : `(Cobertura 0/${activeTopicMetrics.totalCards})`}
                         </span>
                       </span>
                       <HelpCircle className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -1661,6 +1691,8 @@ export function StudyShell({
           mode={practiceSession.mode}
           title={practiceSession.title}
           onGradeCard={handleGradeCard}
+          onRecordPretestExposure={handleRecordPretestExposure}
+          onResolveTheoryTarget={resolveTheoryTarget}
           onJumpToSection={handleJumpToSection}
           onReportIssue={(target) => setReportTarget(target)}
           onClose={() => setPracticeSession(null)}

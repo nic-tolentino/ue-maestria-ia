@@ -14,8 +14,6 @@ import type {
 } from "@/types/study";
 
 export const STUDY_STORAGE_KEY = "ue-study-fsrs-v1";
-const MIN_TARGET_STABILITY_DAYS = 21; // Floor once exam is < 3 weeks away or passed
-const MAX_TARGET_STABILITY_DAYS = 120; // Cap for very distant exams
 
 const SEMESTER_EXAM_DATES: Record<1 | 2, { iso: string; labelEs: string }> = {
   1: { iso: "2027-04-10", labelEs: "10 abr 2027" },
@@ -23,10 +21,10 @@ const SEMESTER_EXAM_DATES: Record<1 | 2, { iso: string; labelEs: string }> = {
 };
 
 export interface CourseExamInfo {
+  examDate: Date;
   examDateIso: string;
   examDateLabelEs: string;
   daysUntilExam: number;
-  targetStabilityDays: number;
 }
 
 export function getCourseExamInfo(
@@ -36,35 +34,34 @@ export function getCourseExamInfo(
   const mod = courseId ? MODULES.find((m) => m.id === courseId) : undefined;
   const sem: 1 | 2 = mod?.semester === 2 ? 2 : 1;
   const cfg = SEMESTER_EXAM_DATES[sem];
-  const examMs = Date.parse(`${cfg.iso}T09:00:00Z`);
+  const examDate = new Date(`${cfg.iso}T09:00:00Z`);
   const daysUntilExam = Math.max(
     0,
-    Math.ceil((examMs - now.getTime()) / (24 * 60 * 60 * 1000)),
+    Math.ceil((examDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)),
   );
-  const targetStabilityDays =
-    daysUntilExam > 0
-      ? Math.max(
-          MIN_TARGET_STABILITY_DAYS,
-          Math.min(MAX_TARGET_STABILITY_DAYS, daysUntilExam),
-        )
-      : MIN_TARGET_STABILITY_DAYS;
 
   return {
+    examDate,
     examDateIso: cfg.iso,
     examDateLabelEs: cfg.labelEs,
     daysUntilExam,
-    targetStabilityDays,
   };
 }
 
 const scheduler = fsrs({
   enable_fuzz: false,
-  enable_short_term: false, // Day-level intervals (cleaner for daily study habit)
+  enable_short_term: false, // Day-level intervals (clean for daily study habit)
   request_retention: 0.9,
 });
 
 export type StudyGrade = 1 | 2 | 3 | 4; // 1=Again, 2=Hard, 3=Good, 4=Easy
 export type AnswerConfidence = "high" | "low";
+
+export interface GradeCardOptions {
+  confidence?: AnswerConfidence;
+  /** True when learner answered correctly by guessing ("Adiviné"): schedules Again without counting as a miss */
+  isGuess?: boolean;
+}
 
 export interface StoredCardRecord {
   due: string; // ISO string
@@ -76,10 +73,16 @@ export interface StoredCardRecord {
   learning_steps: number;
   state: number;
   last_review?: string;
-  // Extra lightweight telemetry for weak-spot & hypercorrection detection
+  // Objective miss telemetry (excludes lucky guesses)
   totalMisses: number;
+  /** Historical lifetime count of high-confidence misses */
   highConfidenceMisses?: number;
+  /** Active unresolved high-confidence misconception flag (cleared after delayed non-guessed success) */
+  activeHighConfMiss?: boolean;
+  /** Timestamp for conflict-free cross-device merge of activeHighConfMiss */
+  activeHighConfUpdatedAt?: string;
   lastGrade?: StudyGrade;
+  lastWasGuess?: boolean;
 }
 
 export interface RecentTopicEntry {
@@ -102,30 +105,44 @@ export interface StudyProgressStore {
   };
   /** Optional unlock/pause states for bonus & companion question packs */
   packStates?: Record<string, PackToggleState>;
+  /** Cards exposed during an ungraded Pre-Study Diagnostic (advances variant offset permanently) */
+  pretestExposedCards?: Record<string, string>;
 }
 
 export type MasteryStatus =
   | "Sin empezar"
-  | "Aprendiendo"
-  | "Consolidando"
-  | "Dominado";
+  | "Inicial"
+  | "En progreso"
+  | "Sólido";
 
 export interface CardMasteryInfo {
   seen: boolean;
   dueNow: boolean;
-  masteryPct: number; // 0..100
-  retrievability: number; // 0..1
+  /** Forecast recall probability on examDate assuming no further reviews (0..100, non-increasing between reviews) */
+  examRecallPct: number;
+  /** Current recall probability today (0..100) */
+  todayRecallPct: number;
+  /** Backward-compatible alias for examRecallPct */
+  masteryPct: number;
+  retrievability: number; // today 0..1
+  examRetrievability: number; // at examDate 0..1
   stabilityDays: number;
   difficulty: number;
   totalMisses: number;
   highConfidenceMisses: number;
+  hasActiveHighConfMiss: boolean;
   isWeak: boolean;
   status: MasteryStatus;
   dueDate: Date | null;
 }
 
 export interface AggregateMetrics {
+  /** Average exam-day recall forecast across ALL cards (unseen = 0%) */
+  examRecallPct: number;
+  /** Backward-compatible alias for examRecallPct */
   masteryPct: number;
+  /** Average recall probability today across SEEN cards only (0 if none seen) */
+  todayRecallPct: number;
   seenCount: number;
   totalCards: number;
   dueCount: number;
@@ -142,13 +159,15 @@ export interface DailyQueueItem {
 }
 
 export interface WeakSpotGroup {
-  topic: StudyTopic;
+  topic?: StudyTopic;
+  pack?: StudyQuestionPack;
   sectionId: string;
   sectionTitle: string;
+  sourceLabel: string;
   weakCards: Array<{ card: StudyCard; info: CardMasteryInfo }>;
   avgMasteryPct: number;
   totalMisses: number;
-  highConfidenceMisses: number;
+  activeHighConfCount: number;
 }
 
 export function createEmptyStore(): StudyProgressStore {
@@ -158,6 +177,7 @@ export function createEmptyStore(): StudyProgressStore {
     recentTopics: [],
     streak: { count: 0, lastDate: null },
     packStates: {},
+    pretestExposedCards: {},
   };
 }
 
@@ -196,6 +216,8 @@ export function parseStudyStore(raw: string): StudyProgressStore | null {
           typeof rec.due === "string" &&
           typeof rec.stability === "number"
         ) {
+          const histHighConf = Number(rec.highConfidenceMisses ?? 0);
+          const hasExplicitActive = typeof rec.activeHighConfMiss === "boolean";
           cards[id] = {
             due: rec.due,
             stability: rec.stability,
@@ -208,13 +230,26 @@ export function parseStudyStore(raw: string): StudyProgressStore | null {
             last_review:
               typeof rec.last_review === "string" ? rec.last_review : undefined,
             totalMisses: Number(rec.totalMisses ?? 0),
-            highConfidenceMisses: Number(rec.highConfidenceMisses ?? 0),
+            highConfidenceMisses: histHighConf,
+            activeHighConfMiss: hasExplicitActive
+              ? rec.activeHighConfMiss
+              : histHighConf > 0 && Number(rec.stability) < 7,
+            activeHighConfUpdatedAt:
+              typeof rec.activeHighConfUpdatedAt === "string"
+                ? rec.activeHighConfUpdatedAt
+                : typeof rec.last_review === "string"
+                  ? rec.last_review
+                  : undefined,
             lastGrade:
               rec.lastGrade === 1 ||
               rec.lastGrade === 2 ||
               rec.lastGrade === 3 ||
               rec.lastGrade === 4
                 ? rec.lastGrade
+                : undefined,
+            lastWasGuess:
+              typeof rec.lastWasGuess === "boolean"
+                ? rec.lastWasGuess
                 : undefined,
           };
         }
@@ -257,7 +292,26 @@ export function parseStudyStore(raw: string): StudyProgressStore | null {
       }
     }
 
-    return { version: 1, cards, recentTopics, streak, packStates };
+    const pretestExposedCards: Record<string, string> = {};
+    if (
+      parsed.pretestExposedCards &&
+      typeof parsed.pretestExposedCards === "object"
+    ) {
+      for (const [cid, ts] of Object.entries(parsed.pretestExposedCards)) {
+        if (typeof ts === "string") {
+          pretestExposedCards[cid] = ts;
+        }
+      }
+    }
+
+    return {
+      version: 1,
+      cards,
+      recentTopics,
+      streak,
+      packStates,
+      pretestExposedCards,
+    };
   } catch {
     return null;
   }
@@ -278,7 +332,7 @@ function toFsrsCard(rec: StoredCardRecord | undefined, now: Date): Card {
   };
 }
 
-function toLocalDateKey(d: Date): string {
+export function toLocalDateKey(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -291,14 +345,59 @@ function daysBetweenLocalDates(aKey: string, bKey: string): number {
   return Math.round((b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
 }
 
+export function isCardReviewedToday(
+  store: StudyProgressStore,
+  cardId: string,
+  now: Date = new Date(),
+): boolean {
+  const rec = store.cards[cardId];
+  if (!rec?.last_review) return false;
+  return toLocalDateKey(new Date(rec.last_review)) === toLocalDateKey(now);
+}
+
+/**
+ * Computes the deterministic variant index (0 = primary, 1..N = variants) for a card,
+ * permanently advancing the offset by +1 if the card was previously exposed in an
+ * ungraded Pre-Study Diagnostic so the first graded attempt uses `variants[0]`.
+ */
+export function getCardVariantIndex(
+  store: StudyProgressStore,
+  cardId: string,
+  variantCount: number,
+): number {
+  if (variantCount <= 0) return 0;
+  const priorReps = store.cards[cardId]?.reps ?? 0;
+  const exposedOffset = store.pretestExposedCards?.[cardId] ? 1 : 0;
+  return (priorReps + exposedOffset) % (1 + variantCount);
+}
+
+export function recordPretestExposure(
+  store: StudyProgressStore,
+  cardIds: string[],
+  now: Date = new Date(),
+): StudyProgressStore {
+  if (cardIds.length === 0) return store;
+  const iso = now.toISOString();
+  const next = { ...(store.pretestExposedCards ?? {}) };
+  for (const id of cardIds) {
+    if (!next[id]) {
+      next[id] = iso;
+    }
+  }
+  return {
+    ...store,
+    pretestExposedCards: next,
+  };
+}
+
 export function getMasteryStatus(
-  masteryPct: number,
+  examRecallPct: number,
   seen: boolean,
 ): MasteryStatus {
-  if (!seen || masteryPct === 0) return "Sin empezar";
-  if (masteryPct < 50) return "Aprendiendo";
-  if (masteryPct < 80) return "Consolidando";
-  return "Dominado";
+  if (!seen) return "Sin empezar";
+  if (examRecallPct < 45) return "Inicial";
+  if (examRecallPct < 75) return "En progreso";
+  return "Sólido";
 }
 
 export function formatIntervalEs(days: number): string {
@@ -328,13 +427,43 @@ export function gradeStudyCard(
   cardId: string,
   grade: StudyGrade,
   now: Date = new Date(),
-  confidence?: AnswerConfidence,
+  options?: GradeCardOptions,
 ): StudyProgressStore {
   const prev = store.cards[cardId];
   const fsrsCard = toFsrsCard(prev, now);
   const nextCard = scheduler.next(fsrsCard, now, grade as Grade).card;
 
-  const isHighConfMiss = grade === Rating.Again && confidence === "high";
+  const isGuess = Boolean(options?.isGuess);
+  const confidence = options?.confidence;
+  const nowIso = now.toISOString();
+  const todayKey = toLocalDateKey(now);
+
+  // Determine whether this review happened on a later day than the previous review (delayed retrieval)
+  const prevReviewDay = prev?.last_review
+    ? toLocalDateKey(new Date(prev.last_review))
+    : null;
+  const isDelayedReview = Boolean(prevReviewDay && prevReviewDay < todayKey);
+
+  // Separate objective correctness from conservative scheduling ("Adiviné" schedules Again without incrementing misses)
+  const isTrueMiss = grade === Rating.Again && !isGuess;
+  const isHighConfMiss = isTrueMiss && confidence === "high";
+
+  let nextActiveHighConf = prev?.activeHighConfMiss ?? false;
+  let nextActiveHighConfUpdatedAt = prev?.activeHighConfUpdatedAt;
+
+  if (isHighConfMiss) {
+    nextActiveHighConf = true;
+    nextActiveHighConfUpdatedAt = nowIso;
+  } else if (
+    nextActiveHighConf &&
+    isDelayedReview &&
+    grade >= Rating.Hard &&
+    !isGuess
+  ) {
+    // Clear active misconception flag ONLY after a delayed, graded, non-guessed success
+    nextActiveHighConf = false;
+    nextActiveHighConfUpdatedAt = nowIso;
+  }
 
   const updatedRec: StoredCardRecord = {
     due: nextCard.due.toISOString(),
@@ -347,15 +476,17 @@ export function gradeStudyCard(
     state: nextCard.state,
     last_review: nextCard.last_review
       ? nextCard.last_review.toISOString()
-      : now.toISOString(),
-    totalMisses: (prev?.totalMisses ?? 0) + (grade === Rating.Again ? 1 : 0),
+      : nowIso,
+    totalMisses: (prev?.totalMisses ?? 0) + (isTrueMiss ? 1 : 0),
     highConfidenceMisses:
       (prev?.highConfidenceMisses ?? 0) + (isHighConfMiss ? 1 : 0),
+    activeHighConfMiss: nextActiveHighConf,
+    activeHighConfUpdatedAt: nextActiveHighConfUpdatedAt,
     lastGrade: grade,
+    lastWasGuess: isGuess,
   };
 
   // Update daily streak
-  const todayKey = toLocalDateKey(now);
   let nextStreak = store.streak;
   if (store.streak.lastDate === todayKey) {
     nextStreak = store.streak;
@@ -408,8 +539,8 @@ export function getPackMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
-  const { targetStabilityDays } = getCourseExamInfo(pack.courseId, now);
-  return getCardsMetrics(pack.cards, store, now, targetStabilityDays);
+  const { examDate } = getCourseExamInfo(pack.courseId, now);
+  return getCardsMetrics(pack.cards, store, now, examDate);
 }
 
 export function getUnlockedPacksMetrics(
@@ -422,7 +553,9 @@ export function getUnlockedPacksMetrics(
     return {
       unlockedCount: 0,
       metrics: {
+        examRecallPct: 0,
         masteryPct: 0,
+        todayRecallPct: 0,
         seenCount: 0,
         totalCards: 0,
         dueCount: 0,
@@ -432,11 +565,11 @@ export function getUnlockedPacksMetrics(
       },
     };
   }
-  const { targetStabilityDays } = getCourseExamInfo(active[0].courseId, now);
+  const { examDate } = getCourseExamInfo(active[0].courseId, now);
   const cards = active.flatMap((p) => p.cards);
   return {
     unlockedCount: active.length,
-    metrics: getCardsMetrics(cards, store, now, targetStabilityDays),
+    metrics: getCardsMetrics(cards, store, now, examDate),
   };
 }
 
@@ -457,8 +590,8 @@ export function recordTopicViewed(
 
 /**
  * Conflict-free merge of two FSRS study stores (e.g. phone + laptop).
- * Keeps the newest review per cardId, unions recentTopics by newest timestamp,
- * and preserves the latest/longest active streak.
+ * Preserves newest review per card, resolves activeHighConfMiss by newest timestamp
+ * (so cleared flags are never resurrected), and merges pack toggles & pretest exposures.
  */
 export function mergeStudyStores(
   local: StudyProgressStore,
@@ -474,15 +607,38 @@ export function mergeStudyStores(
     }
     const lTime = lCard.last_review ? Date.parse(lCard.last_review) : 0;
     const rTime = rCard.last_review ? Date.parse(rCard.last_review) : 0;
-    const maxHighConf = Math.max(
-      lCard.highConfidenceMisses ?? 0,
-      rCard.highConfidenceMisses ?? 0,
-    );
-    if (rTime > lTime || (rTime === lTime && rCard.reps > lCard.reps)) {
-      mergedCards[cardId] = { ...rCard, highConfidenceMisses: maxHighConf };
-    } else {
-      mergedCards[cardId] = { ...lCard, highConfidenceMisses: maxHighConf };
-    }
+    const base =
+      rTime > lTime || (rTime === lTime && rCard.reps > lCard.reps)
+        ? rCard
+        : lCard;
+
+    // Resolve active high-confidence misconception flag strictly by newest timestamp
+    const lFlagTs = lCard.activeHighConfUpdatedAt
+      ? Date.parse(lCard.activeHighConfUpdatedAt)
+      : lTime;
+    const rFlagTs = rCard.activeHighConfUpdatedAt
+      ? Date.parse(rCard.activeHighConfUpdatedAt)
+      : rTime;
+    const activeHighConfMiss =
+      rFlagTs > lFlagTs
+        ? Boolean(rCard.activeHighConfMiss)
+        : lFlagTs > rFlagTs
+          ? Boolean(lCard.activeHighConfMiss)
+          : Boolean(base.activeHighConfMiss);
+    const activeHighConfUpdatedAt =
+      rFlagTs > lFlagTs
+        ? rCard.activeHighConfUpdatedAt
+        : lCard.activeHighConfUpdatedAt;
+
+    mergedCards[cardId] = {
+      ...base,
+      highConfidenceMisses: Math.max(
+        lCard.highConfidenceMisses ?? 0,
+        rCard.highConfidenceMisses ?? 0,
+      ),
+      activeHighConfMiss,
+      activeHighConfUpdatedAt,
+    };
   }
 
   const recentMap = new Map<string, RecentTopicEntry>();
@@ -520,12 +676,22 @@ export function mergeStudyStores(
     }
   }
 
+  const mergedPretest: Record<string, string> = {
+    ...(local.pretestExposedCards ?? {}),
+  };
+  for (const [cid, ts] of Object.entries(remote.pretestExposedCards ?? {})) {
+    if (!mergedPretest[cid] || Date.parse(ts) < Date.parse(mergedPretest[cid])) {
+      mergedPretest[cid] = ts;
+    }
+  }
+
   return {
     version: 1,
     cards: mergedCards,
     recentTopics: mergedRecent,
     streak: mergedStreak,
     packStates: mergedPackStates,
+    pretestExposedCards: mergedPretest,
   };
 }
 
@@ -533,19 +699,23 @@ export function getCardMastery(
   store: StudyProgressStore,
   cardId: string,
   now: Date = new Date(),
-  targetStabilityDays: number = MIN_TARGET_STABILITY_DAYS,
+  examDate?: Date,
 ): CardMasteryInfo {
   const rec = store.cards[cardId];
   if (!rec || rec.reps === 0) {
     return {
       seen: false,
       dueNow: false,
+      examRecallPct: 0,
+      todayRecallPct: 0,
       masteryPct: 0,
       retrievability: 0,
+      examRetrievability: 0,
       stabilityDays: 0,
       difficulty: 0,
       totalMisses: 0,
       highConfidenceMisses: 0,
+      hasActiveHighConfMiss: false,
       isWeak: false,
       status: "Sin empezar",
       dueDate: null,
@@ -553,15 +723,19 @@ export function getCardMastery(
   }
 
   const card = toFsrsCard(rec, now);
-  const retrievability = Number(scheduler.retrievability(card, now));
-  const consolidation = Math.min(
-    1,
-    Math.log(1 + Math.max(0, rec.stability)) /
-      Math.log(1 + Math.max(MIN_TARGET_STABILITY_DAYS, targetStabilityDays)),
+  const retrievability = Math.max(
+    0,
+    Math.min(1, Number(scheduler.retrievability(card, now))),
   );
-  const masteryPct = Math.round(
-    Math.max(0, Math.min(1, retrievability * consolidation)) * 100,
+  // Evaluate FSRS forgetting curve at examDate (non-increasing between reviews; falls back to `now` after exam)
+  const targetDate = examDate && examDate.getTime() > now.getTime() ? examDate : now;
+  const examRetrievability = Math.max(
+    0,
+    Math.min(1, Number(scheduler.retrievability(card, targetDate))),
   );
+
+  const todayRecallPct = Math.round(retrievability * 100);
+  const examRecallPct = Math.round(examRetrievability * 100);
 
   // Consider a card due if its local due date is today or earlier
   const todayKey = toLocalDateKey(now);
@@ -569,24 +743,29 @@ export function getCardMastery(
   const dueNow = dueKey <= todayKey;
 
   const highConfidenceMisses = rec.highConfidenceMisses ?? 0;
+  const hasActiveHighConfMiss = Boolean(rec.activeHighConfMiss);
 
   const isWeak =
-    rec.lastGrade === Rating.Again ||
+    hasActiveHighConfMiss ||
+    (rec.lastGrade === Rating.Again && !rec.lastWasGuess) ||
     (rec.totalMisses > 0 && rec.stability < 5) ||
-    (highConfidenceMisses > 0 && rec.stability < 7) ||
     rec.difficulty >= 7.0;
 
   return {
     seen: true,
     dueNow,
-    masteryPct,
+    examRecallPct,
+    todayRecallPct,
+    masteryPct: examRecallPct,
     retrievability,
+    examRetrievability,
     stabilityDays: rec.stability,
     difficulty: rec.difficulty,
     totalMisses: rec.totalMisses,
     highConfidenceMisses,
+    hasActiveHighConfMiss,
     isWeak,
-    status: getMasteryStatus(masteryPct, true),
+    status: getMasteryStatus(examRecallPct, true),
     dueDate: card.due,
   };
 }
@@ -595,12 +774,14 @@ export function getCardsMetrics(
   cards: StudyCard[],
   store: StudyProgressStore,
   now: Date = new Date(),
-  targetStabilityDays: number = MIN_TARGET_STABILITY_DAYS,
+  examDate?: Date,
 ): AggregateMetrics {
   const totalCards = cards.length;
   if (totalCards === 0) {
     return {
+      examRecallPct: 0,
       masteryPct: 0,
+      todayRecallPct: 0,
       seenCount: 0,
       totalCards: 0,
       dueCount: 0,
@@ -610,17 +791,19 @@ export function getCardsMetrics(
     };
   }
 
-  let sumMastery = 0;
+  let sumExamRecall = 0;
+  let sumTodayRecallSeen = 0;
   let seenCount = 0;
   let dueCount = 0;
   let newCount = 0;
   let weakCount = 0;
 
   for (const c of cards) {
-    const info = getCardMastery(store, c.id, now, targetStabilityDays);
-    sumMastery += info.masteryPct;
+    const info = getCardMastery(store, c.id, now, examDate);
+    sumExamRecall += info.examRecallPct;
     if (info.seen) {
       seenCount++;
+      sumTodayRecallSeen += info.todayRecallPct;
       if (info.dueNow) dueCount++;
       if (info.isWeak) weakCount++;
     } else {
@@ -628,15 +811,20 @@ export function getCardsMetrics(
     }
   }
 
-  const masteryPct = Math.round(sumMastery / totalCards);
+  const examRecallPct = Math.round(sumExamRecall / totalCards);
+  const todayRecallPct =
+    seenCount > 0 ? Math.round(sumTodayRecallSeen / seenCount) : 0;
+
   return {
-    masteryPct,
+    examRecallPct,
+    masteryPct: examRecallPct,
+    todayRecallPct,
     seenCount,
     totalCards,
     dueCount,
     newCount,
     weakCount,
-    status: getMasteryStatus(masteryPct, seenCount > 0),
+    status: getMasteryStatus(examRecallPct, seenCount > 0),
   };
 }
 
@@ -645,8 +833,8 @@ export function getTopicMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
-  const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
-  return getCardsMetrics(topic.cards, store, now, targetStabilityDays);
+  const { examDate } = getCourseExamInfo(topic.courseId, now);
+  return getCardsMetrics(topic.cards, store, now, examDate);
 }
 
 export function getSectionMetrics(
@@ -655,9 +843,9 @@ export function getSectionMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
-  const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
+  const { examDate } = getCourseExamInfo(topic.courseId, now);
   const sectionCards = topic.cards.filter((c) => c.sectionId === sectionId);
-  return getCardsMetrics(sectionCards, store, now, targetStabilityDays);
+  return getCardsMetrics(sectionCards, store, now, examDate);
 }
 
 export function getCourseMetrics(
@@ -666,18 +854,17 @@ export function getCourseMetrics(
   store: StudyProgressStore,
   now: Date = new Date(),
 ): AggregateMetrics {
-  const { targetStabilityDays } = getCourseExamInfo(courseId, now);
+  const { examDate } = getCourseExamInfo(courseId, now);
   const cards = topics
     .filter((t) => t.courseId === courseId)
     .flatMap((t) => t.cards);
-  return getCardsMetrics(cards, store, now, targetStabilityDays);
+  return getCardsMetrics(cards, store, now, examDate);
 }
 
 /**
  * Builds today's spaced-repetition queue strictly from cards the learner has
- * ALREADY studied (`info.seen && info.dueNow`). Unseen cards are never mixed
- * in automatically — learners add new cards to their routine by studying a
- * topic/section first and practicing it.
+ * ALREADY studied (`info.seen && info.dueNow`). Prioritizes active high-confidence
+ * errors first, then weak cards, then lowest exam-recall forecast.
  */
 export function buildDailyQueue(
   topics: StudyTopic[],
@@ -689,32 +876,37 @@ export function buildDailyQueue(
   const dueOrWeak: Array<DailyQueueItem & { priority: number }> = [];
 
   for (const topic of topics) {
-    const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
+    const { examDate } = getCourseExamInfo(topic.courseId, now);
     for (const card of topic.cards) {
-      const info = getCardMastery(store, card.id, now, targetStabilityDays);
+      const info = getCardMastery(store, card.id, now, examDate);
       if (info.seen && info.dueNow) {
         dueOrWeak.push({
           topic,
           card,
           reason: info.isWeak ? "weak" : "due",
-          priority: (info.isWeak ? -100 : 0) + info.masteryPct,
+          priority:
+            (info.hasActiveHighConfMiss ? -200 : 0) +
+            (info.isWeak ? -100 : 0) +
+            info.examRecallPct,
         });
       }
     }
   }
 
-  // Also include due cards from currently UNLOCKED optional packs (pausing a pack stops its reviews without deleting history)
   for (const pack of packs) {
     if (!isPackUnlocked(store, pack.id)) continue;
-    const { targetStabilityDays } = getCourseExamInfo(pack.courseId, now);
+    const { examDate } = getCourseExamInfo(pack.courseId, now);
     for (const card of pack.cards) {
-      const info = getCardMastery(store, card.id, now, targetStabilityDays);
+      const info = getCardMastery(store, card.id, now, examDate);
       if (info.seen && info.dueNow) {
         dueOrWeak.push({
           pack,
           card,
           reason: info.isWeak ? "weak" : "due",
-          priority: (info.isWeak ? -100 : 0) + info.masteryPct,
+          priority:
+            (info.hasActiveHighConfMiss ? -200 : 0) +
+            (info.isWeak ? -100 : 0) +
+            info.examRecallPct,
         });
       }
     }
@@ -731,52 +923,90 @@ export function getWeakSpots(
   topics: StudyTopic[],
   store: StudyProgressStore,
   now: Date = new Date(),
+  packs: StudyQuestionPack[] = [],
 ): WeakSpotGroup[] {
   const groups = new Map<string, WeakSpotGroup>();
 
-  for (const topic of topics) {
-    const { targetStabilityDays } = getCourseExamInfo(topic.courseId, now);
-    for (const card of topic.cards) {
-      const info = getCardMastery(store, card.id, now, targetStabilityDays);
-      if (!info.isWeak) continue;
+  const registerCard = (
+    card: StudyCard,
+    info: CardMasteryInfo,
+    topic?: StudyTopic,
+    pack?: StudyQuestionPack,
+  ) => {
+    // Try to resolve matching topic section for pack cards so "Ver teoría" works!
+    const resolvedTopic =
+      topic ??
+      topics.find(
+        (t) =>
+          t.courseId === pack?.courseId &&
+          t.unitNumber === pack?.unitNumber &&
+          t.sections.some((s) => s.id === card.sectionId),
+      );
 
-      const key = `${topic.id}::${card.sectionId}`;
-      const existing = groups.get(key);
-      if (existing) {
-        existing.weakCards.push({ card, info });
-        existing.totalMisses += info.totalMisses;
-        existing.highConfidenceMisses += info.highConfidenceMisses;
-      } else {
-        const sec = topic.sections.find((s) => s.id === card.sectionId);
-        groups.set(key, {
-          topic,
-          sectionId: card.sectionId,
-          sectionTitle:
-            card.sectionId === "glosario"
-              ? "Glosario rápido (términos clave)"
-              : sec
-                ? `${sec.number}. ${sec.title}`
+    const key = resolvedTopic
+      ? `${resolvedTopic.id}::${card.sectionId}`
+      : `pack::${pack?.id ?? "unknown"}::${card.sectionId}`;
+
+    const existing = groups.get(key);
+    if (existing) {
+      existing.weakCards.push({ card, info });
+      existing.totalMisses += info.totalMisses;
+      existing.activeHighConfCount += info.hasActiveHighConfMiss ? 1 : 0;
+    } else {
+      const sec = resolvedTopic?.sections.find((s) => s.id === card.sectionId);
+      groups.set(key, {
+        topic: resolvedTopic,
+        pack,
+        sectionId: card.sectionId,
+        sectionTitle:
+          card.sectionId === "glosario"
+            ? "Glosario rápido (términos clave)"
+            : sec
+              ? `${sec.number}. ${sec.title}`
+              : pack
+                ? pack.title
                 : card.topic,
-          weakCards: [{ card, info }],
-          avgMasteryPct: info.masteryPct,
-          totalMisses: info.totalMisses,
-          highConfidenceMisses: info.highConfidenceMisses,
-        });
-      }
+        sourceLabel: resolvedTopic
+          ? `${resolvedTopic.unitTitle} · Tema ${resolvedTopic.topicNumber}`
+          : pack
+            ? `Unidad ${pack.unitNumber} · ${pack.title}`
+            : "",
+        weakCards: [{ card, info }],
+        avgMasteryPct: info.examRecallPct,
+        totalMisses: info.totalMisses,
+        activeHighConfCount: info.hasActiveHighConfMiss ? 1 : 0,
+      });
+    }
+  };
+
+  for (const topic of topics) {
+    const { examDate } = getCourseExamInfo(topic.courseId, now);
+    for (const card of topic.cards) {
+      const info = getCardMastery(store, card.id, now, examDate);
+      if (info.isWeak) registerCard(card, info, topic, undefined);
+    }
+  }
+
+  for (const pack of packs) {
+    if (!isPackUnlocked(store, pack.id)) continue;
+    const { examDate } = getCourseExamInfo(pack.courseId, now);
+    for (const card of pack.cards) {
+      const info = getCardMastery(store, card.id, now, examDate);
+      if (info.isWeak) registerCard(card, info, undefined, pack);
     }
   }
 
   const list = Array.from(groups.values()).map((g) => ({
     ...g,
     avgMasteryPct: Math.round(
-      g.weakCards.reduce((acc, w) => acc + w.info.masteryPct, 0) /
+      g.weakCards.reduce((acc, w) => acc + w.info.examRecallPct, 0) /
         g.weakCards.length,
     ),
   }));
 
   list.sort(
     (a, b) =>
-      b.highConfidenceMisses - a.highConfidenceMisses ||
+      b.activeHighConfCount - a.activeHighConfCount ||
       b.totalMisses - a.totalMisses ||
       a.avgMasteryPct - b.avgMasteryPct,
   );
@@ -784,8 +1014,8 @@ export function getWeakSpots(
 }
 
 /**
- * Builds a focused 3-card Pre-Study Diagnostic from the topic's own core deck:
- * - 2 core concept MCQs from distinct sections (preferring `isPretestCore` or foundational difficulty)
+ * Builds a focused Pre-Study Diagnostic from the topic's own core deck:
+ * - Up to 2 core concept MCQs from distinct sections (preferring `isPretestCore`)
  * - 1 glossary matching block (to prime key vocabulary before reading)
  */
 export function buildPretestDeck(topic: StudyTopic): StudyCard[] {
@@ -794,7 +1024,6 @@ export function buildPretestDeck(topic: StudyTopic): StudyCard[] {
       c.type === "mcq" && c.sectionId !== "glosario",
   );
 
-  // Prioritize explicitly tagged core pretest questions, then difficulty 1/2 across distinct sections
   const prioritized = [...mcqs].sort((a, b) => {
     const aFlag = a.isPretestCore ? 0 : 1;
     const bFlag = b.isPretestCore ? 0 : 1;
@@ -834,10 +1063,13 @@ export function buildWeakSpotAiPrompt(spots: WeakSpotGroup[]): string {
     const concepts = s.weakCards
       .map(
         (w) =>
-          `${w.card.topic} (dominio ${w.info.masteryPct}%, estabilidad ${w.info.stabilityDays.toFixed(1)}d, fallos ${w.info.totalMisses})`,
+          `${w.card.topic} (recuerdo examen ${w.info.examRecallPct}%, estabilidad ${w.info.stabilityDays.toFixed(1)}d, fallos ${w.info.totalMisses}${w.info.hasActiveHighConfMiss ? ", error de alta confianza" : ""})`,
       )
       .join("; ");
-    return `- ${s.topic.unitTitle} · Tema ${s.topic.topicNumber} (${s.topic.sourcePdf}) → ${s.sectionTitle}: ${concepts}`;
+    const origin = s.topic
+      ? `${s.topic.unitTitle} · Tema ${s.topic.topicNumber} (${s.topic.sourcePdf})`
+      : s.sourceLabel;
+    return `- ${origin} → ${s.sectionTitle}: ${concepts}`;
   });
 
   return [
@@ -846,6 +1078,6 @@ export function buildWeakSpotAiPrompt(spots: WeakSpotGroup[]): string {
     "",
     "Por favor:",
     "1) Explícame estos conceptos con otra intuición visual o ejemplo práctico (en español con términos clave en inglés entre paréntesis).",
-    "2) Genera 5 preguntas nuevas estilo examen UE (mezcla de test y recuerdo activo) listas para añadir a mi banco de estudio.",
+    "2) Genera 5 preguntas nuevas estilo examen UE con distractores plausibles y escenarios de transferencia listas para añadir a mi banco de estudio.",
   ].join("\n");
 }

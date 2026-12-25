@@ -9,9 +9,9 @@ Documento vivo de estándares pedagógicos, de redacción y de diseño de pregun
 Seguir fielmente la jerarquía oficial de UE Valencia / Canvas:
 
 1. **Asignatura** (`courseId` → coincide con `MODULES[].id` en `src/data/modules.ts`, p. ej. `ml`, `intro-ds-ia`, `deep-learning`).
-2. **Unidad** (`unitNumber`, `unitTitle` → bloque de Canvas, p. ej. *Unidad 5 · Optimización y validación de modelos*).
+2. **Unidad** (`unitNumber`, `unitTitle` → bloque de Canvas, p. ej. *Unidad 5 · Optimización y validación de modelos*). Cada unidad actúa como **Unit Hub** con sus temas propios, guías de compañeros (`resources[]`), PDFs oficiales y packs opcionales (`StudyQuestionPack`).
 3. **Tema** (`topicNumber`, `title`, `sourcePdf` → **1 PDF oficial = 1 página de estudio**, p. ej. `VAL_PGIA02_UA5_T01.pdf`).
-4. **Apartados** (`sections[]` → secciones numeradas dentro del Tema, con índice vertical escaneable y puntuación FSRS propia).
+4. **Apartados** (`sections[]` → secciones numeradas dentro del Tema, con índice vertical escaneable y métricas propias).
 
 ---
 
@@ -26,52 +26,73 @@ Seguir fielmente la jerarquía oficial de UE Valencia / Canvas:
 
 ## 3. Estándares de Resúmenes y Visuales
 
-- **Cobertura completa del PDF:** auditar página por página el PDF oficial (`VAL_PGIA*`) antes de redactar para que ningún concepto evaluable en examen quede fuera.
+- **Cobertura por objetivo de aprendizaje (no cuotas artificiales):**
+  - Auditar página por página el PDF oficial (`VAL_PGIA*`) e identificar, para cada apartado, qué debe saber **reconocer, explicar, calcular, comparar o decidir** el estudiante.
+  - Verificar que cada objetivo evaluable aparece explícitamente en el resumen y cuenta con práctica adecuada. Evitar repetir la misma definición en varios formatos solo para inflar el número de tarjetas.
 - **Simetría estricta Resumen ↔ Preguntas:**
   - Toda pregunta debe estar respaldada **explícitamente** en el texto del resumen (no dar por sobrentendida una conexión implícita; si un ejemplo ilustra un concepto como *Adecuación*, nombrar explícitamente ese concepto junto al ejemplo).
-  - Ningún apartado puede quedar con `0` o `1` preguntas (objetivo: **4–5 tarjetas distintas por apartado**).
-- **Formato escaneable:**
+- **Precisión técnica y condiciones de validez:**
+  - Distinguir entre una definición, una regla práctica (heurística) y una afirmación condicional. Explicitar siempre los supuestos y unidades necesarios para que exista una única respuesta correcta.
+  - Cuando un PDF oficial utilice una simplificación técnica (p. ej. `gamma` solo en RBF, orden impreciso de preprocesamiento antes de división), conservar el concepto evaluable del curso y añadir una aclaración breve que evite aprender una regla incorrecta.
+- **Formato escaneable y sin duplicación:**
   - Si un concepto enumera varios elementos (p. ej. *5 dimensiones de evaluación*, *4 tipos de data leakage*), usar **listas con viñetas (`bullets[]`)** y `fullWidth: true`, nunca un párrafo comprimido con comas.
   - **Una fórmula por línea (`lines[]`):** nunca apilar varias ecuaciones en la misma línea separadas por `·`. Incluir anotaciones de símbolos y puente a Python (`codeBridge`) cuando aporte valor.
-- **Ayudas visuales e interactivas:**
-  - Incluir diagramas claros o laboratorios interactivos en los apartados centrales (p. ej. Train/Val/Test, Underfitting/Overfitting interactivo, K-Fold/Stratified/Series temporales, Matriz de confusión con círculo interactivo, ROC-AUC interactivo, Data Leakage).
-  - Evitar duplicar contenido entre el esquema visual y las tarjetas/fórmulas inferiores: cada definición o ecuación vive en un único lugar (p. ej. las definiciones de VP/FN/FP/VN dentro de la matriz visual y las fórmulas de cada métrica dentro de su propia tarjeta).
+  - Cada definición o ecuación vive en **un único lugar**: evitar duplicar contenido entre el esquema visual y las tarjetas/fórmulas inferiores.
   - Para conceptos clave que conviene dominar en profundidad, ofrecer **ejemplos reales concretos en un diálogo opcional** (modal) para mantener limpio el resumen principal.
+- **Ayudas visuales e interactivas:**
+  - Incluir diagramas claros o laboratorios interactivos en los apartados centrales (p. ej. Train/Val/Test, Underfitting/Overfitting, K-Fold/Stratified/Series temporales, Matriz de confusión interactiva, ROC-AUC interactivo, Data Leakage, DAG).
 - **Ejemplos basados en actividades del Máster:**
   - Podemos usar nuestras propias entregas/actividades del Máster como fuente de ejemplos reales **únicamente cuando el enunciado y el dataset sean fijos y comunes para toda la clase** (p. ej. *Wholesale Customers* en clustering de ML U3 o los entornos fijos de Reinforcement Learning en U4).
-  - **No** usar casos de estudio elegidos libremente por un grupo/estudiante concreto (donde cada equipo escoge un tema distinto), para que el ejemplo resulte útil y reconocible para todos los compañeros.
+  - **No** usar casos de estudio elegidos libremente por un grupo/estudiante concreto, para que el ejemplo resulte útil y reconocible para todos los compañeros.
 
 ---
 
-## 4. Estándares de Preguntas y Tarjetas FSRS
+## 4. Estándares de Preguntas, Transferencia y Evaluación Objetiva
 
 ### Formatos permitidos (100 % autocorregibles — SIN autoevaluación subjetiva)
-Evitar tarjetas abiertas de tipo *"piensa la respuesta y júzgate tú mismo"*. Usar exclusivamente formatos objetivos integrados en FSRS:
+Evitar tarjetas abiertas de tipo *"piensa la respuesta y júzgate tú mismo"*. Usar formatos objetivos integrados en FSRS:
 
 1. **Test de opción única (`type: "mcq"`):**
-   - 4 opciones (`A–D`).
-   - Mezclar preguntas conceptuales con **`Casos prácticos` (`isScenario: true`)**: *"Dado el escenario X, ¿qué algoritmo / métrica / diagnóstico / estrategia de validación es adecuada y por qué?"*.
+   - 4 opciones. Mezclar preguntas de comprensión, **`Casos prácticos` (`isScenario: true`)** de diagnóstico/decisión y **preguntas de razonamiento numérico** cuyos distractores representen errores de cálculo realistas (p. ej. contar solo folds internos, olvidar el refit externo, confundir denominador de Precision vs. Recall).
 2. **Selección múltiple (`type: "multi"`):**
-   - Ideal para listas, dimensiones, factores o propiedades múltiples (p. ej. *"Selecciona las 5 dimensiones de evaluación entre estas 8 opciones"* o *"Selecciona los 4 factores de los que depende la división Train/Val/Test"*).
-   - Indicar claramente cuántas opciones son correctas o que pueden ser varias; corrección exacta automática.
+   - Ideal para listas, dimensiones, factores o propiedades múltiples, indicando claramente cuántas opciones son correctas y usando distractores plausibles del propio dominio (nunca bromas ni opciones ajenas al ML).
 3. **Emparejar (`type: "match"`):**
    - Exclusivamente **`Término en español (inglés)` → `Descripción / Idea clave`** (sin modo traducción ES ↔ EN).
-   - Bloques limpios de 4–5 pares, registrados como tarjeta FSRS para garantizar dominio real de cada combinación.
+   - Útil para vocabulario y familiarización inicial; su calificación FSRS debe respetar el desempeño objetivo del primer intento (no permitir marcar *Fácil* tras múltiples fallos).
+4. **Expansión futura (fase 2):** incorporar ordenación de etapas (`order`) únicamente en flujos con secuencia inequívoca (p. ej. pipeline sin fuga de datos).
 
-### Reglas críticas de calidad en las preguntas
-- **Equilibrio estricto en la longitud y posición de las opciones (ANTI-SESGO):**
-  - **Nunca** hacer que la respuesta correcta sea sistemáticamente la más larga o detallada (objetivo: correcta más larga en ≤ 25–30 % de los MCQs).
-  - **Distribuir `correctIndex` de forma equilibrada entre A, B, C y D** (~25 % cada letra) para evitar sesgo posicional.
-  - Verificar ambos criterios automáticamente con un script antes de dar por cerrado un tema.
-- **Enunciados 100 % autosuficientes:** nunca preguntar por *"la Tabla 3"* o *"el apartado 2.1 del PDF"*.
-- **Explicación útil por opción (`optionRationales`) tras responder:**
-  - Además de la explicación resumen (`explanation`), incluir `optionRationales` (1 a 1 con cada opción) en todas las preguntas `mcq` y `multi`.
-  - Para cada distractor incorrecto, explicar concretamente **qué significa ese término en realidad o por qué falla en ese escenario**, para que cualquier error genere aprendizaje inmediato.
-- **Experiencia de práctica y ciencia del aprendizaje (FSRS + Bjork / ICAP):**
-  - Practicar siempre en diálogo modal a pantalla completa para evitar cambiar de pestaña y mirar el resumen durante la pregunta.
-  - **Aleatorización automática:** tanto el orden de las preguntas como el orden de las opciones de respuesta (en opción única, selección múltiple y ambas columnas de emparejar) se barajan en cada sesión/intento.
-  - **Variantes de transferencia (`variants[]`):** en conceptos clave de examen (`mcq`), incluir al menos 1 escenario hermano distinto compartiendo el mismo `card.id` de FSRS. Al repasar (2º/3º intento), la plataforma rota automáticamente a la variante para evaluar transferencia real y no memorización literal del enunciado.
-  - **Diagnóstico previo (`Pre-Study Diagnostic`):** marcar 2 preguntas núcleo de apartados distintos con `isPretestCore: true` en cada Tema; junto con 1 bloque de glosario conforman el diagnóstico opcional de 3 preguntas (sin impacto en FSRS) antes de leer.
-  - **Calibración de confianza e hipercorrección:** el usuario puede marcar opcionalmente `Seguro / Dudo` antes de responder; los errores de alta confianza reciben alerta de hipercorrección y prioridad automática en **Puntos débiles**.
-  - **Packs desbloqueables y recursos de compañeros:** las guías de compañeros y PDFs oficiales se integran en el **Unit Hub** (`resources[]`), y los bancos extra o packs de discriminación intercalada (`No confundir X con Y`) se gestionan como `StudyQuestionPack` desbloqueables/pausables sin alterar el porcentaje de **Dominio base (Core)**.
-  - **Telemetría anónima de dificultad:** tras responder cada pregunta, se muestra la distribución anónima de la clase (`Fallo`, `Difícil`, `Bien`, `Fácil`) para detectar preguntas exigentes y enfocar el repaso de examen.
+### Seis principios críticos de calidad (auditar en cada tema y en cada variante)
+
+1. **Distractores basados en errores reales:**
+   - Cada distractor debe representar una **confusión plausible** que cometería alguien que ha estudiado parcialmente el tema (o un error procedimental realista en preguntas de cálculo).
+   - Prohibido usar alternativas absurdas, herramientas ajenas al problema (p. ej. «el color del editor» o «StandardScaler como orquestador») o consecuencias inventadas.
+   - Toda pregunta `mcq` y `multi` debe incluir `optionRationales` (1 a 1 con cada opción) identificando el razonamiento equivocado concreto de cada distractor.
+
+2. **Ausencia total de pistas involuntarias (Checklist anti-sesgo):**
+   - **Nunca revelar la respuesta antes de contestar:** revisar el enunciado, las opciones, el título `topic` de la tarjeta (que debe permanecer oculto hasta después de responder) y cualquier insignia visible.
+   - **Equilibrio bidireccional de longitud:** comprobar con script que la respuesta correcta **no** sea sistemáticamente la más larga **ni tampoco** la más corta (evitar el sesgo inverso al recortar opciones).
+   - **Sin sesgo de absolutos:** evitar que palabras absolutas (*siempre, nunca, jamás, únicamente, por completo, garantiza, automáticamente*) aparezcan casi exclusivamente en los distractores.
+   - **Sin eco de palabras clave:** evitar repetir de forma exclusiva una palabra del enunciado solo en la opción correcta.
+   - **Nota sobre `correctIndex`:** como las opciones se barajan con Fisher-Yates en cada intento, no hace falta invertir esfuerzo editorial en balancear los índices estáticos del archivo fuente; centrar la auditoría en pistas semánticas, longitud y calidad de distractores.
+   - Aplicar este checklist tanto a las preguntas primarias como a **todas sus variantes (`variants[]`)**.
+
+3. **Recuperación, aplicación y transferencia real (`variants[]` y packs de discriminación):**
+   - Cada concepto central debe practicarse mediante comprensión y al menos una aplicación donde el estudiante identifique por sí mismo la regla relevante (sin que el enunciado le dé la etiqueta del concepto).
+   - **Variantes de transferencia (`variants[]`):** deben cambiar los datos, las restricciones o el razonamiento necesario (no basta cambiar únicamente el sustantivo del contexto, p. ej. hospital → aeropuerto manteniendo idéntica pista).
+   - **Diagnóstico previo (`isPretestCore`):** marcar 2 preguntas núcleo de apartados distintos por tema (junto con 1 bloque de glosario). **Toda pregunta marcada con `isPretestCore: true` debe tener al menos una variante de transferencia real** para evitar contaminación por exposición inmediata al pasar a la práctica calificada.
+   - **Packs de discriminación (`No confundir X con Y`):** diseñarlos como pares mínimos donde cambiar un único dato relevante cambia la respuesta correcta (misma base, distinta restricción o tipo de error).
+
+4. **Precisión técnica y autosuficiencia:**
+   - **Enunciados 100 % autosuficientes:** nunca preguntar por *"la Tabla 3"* o *"el apartado 2.1 del PDF"*.
+   - Explicitar supuestos clave (p. ej. si un conteo de entrenamientos incluye o no `refit=True`, qué denominador define la métrica, qué condición hace válida una regla).
+
+5. **Evaluación honesta separada del azar y la práctica libre:**
+   - Distinguir **corrección objetiva** de **programación FSRS**: ofrecer la opción **`Adiviné`** tras un acierto fortuito (cuenta como acierto en el resumen, pero programa repaso conservador sin contar como fallo ni error de alta confianza).
+   - Mantener los **diagnósticos previos** y las **repeticiones inmediatas del mismo día** como práctica libre sin alterar intervalos FSRS ni estadísticas.
+   - Mostrar predicciones de memoria de forma honesta (p. ej. **Recuerdo estimado en el examen** junto con **Recuerdo hoy** y **Cobertura**), aclarando que es una estimación asumiendo cero repasos adicionales y nunca una garantía de aprobado.
+
+6. **Experiencia de práctica, packs y telemetría responsable:**
+   - Practicar en pantalla completa con barajado de preguntas y opciones.
+   - Calibración opcional de confianza (`Seguro / Dudo`): los errores de alta confianza activan feedback de hipercorrección neutro y reflexivo (*qué supuesto llevó al error*), priorizando el concepto hasta superarlo en un repaso diferido real sin adivinar.
+   - Los **packs opcionales** (compañeros, profundización, discriminación) se desbloquean/pausan independientemente sin alterar el porcentaje de **Dominio base (Core)**.
+   - **Estadísticas comunitarias:** mostrarlas **después** de que el estudiante elija su calificación (para evitar sesgo de anclaje), solo con muestra suficiente (≥ 5 estudiantes distintos), separando claramente `% de fallo` de `% marcado Difícil` y excluyendo práctica libre, diagnósticos y aciertos por azar.
