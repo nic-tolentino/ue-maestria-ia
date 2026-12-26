@@ -53,6 +53,8 @@ export interface StudySection {
   formulas?: StudyFormula[];
   codeBridge?: string;
   diagramId?: StudyDiagramId;
+  /** Optional placement for the visual diagram inside the section (default: "before-concepts") */
+  diagramPlacement?: "before-concepts" | "after-concepts";
   examTraps?: StudyExamTrap[];
   /**
    * Natural, concept-driven pairs (no fixed quota) powering:

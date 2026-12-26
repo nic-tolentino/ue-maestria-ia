@@ -134,6 +134,7 @@ export const ML_U5_T2: StudyTopic = {
       intuition:
         "Un optimizador solo puede descubrir configuraciones dentro del espacio que le permites explorar: conviene incorporar conocimiento previo, restricciones técnicas y valores plausibles. Si el rango es demasiado estrecho, excluye buenas regiones; si es demasiado amplio, desperdicia presupuesto. Además, elegir una escala lineal en lugar de logarítmica puede arruinar silenciosamente una búsqueda.",
       diagramId: "log-scale",
+      diagramPlacement: "after-concepts",
       keyConcepts: [
         {
           term: "Cuatro tipos de hiperparámetros",
@@ -225,7 +226,7 @@ export const ML_U5_T2: StudyTopic = {
           bullets: [
             {
               label: "Ventajas",
-              text: "Sencillo, determinista, fácil de paralelizar y garantiza hallar el mejor punto DENTRO de la cuadrícula definida.",
+              text: "Sencillo, determinista, fácil de paralelizar (cada prueba es independiente) y garantiza hallar la mejor combinación entre los puntos discretos concretos incluidos en la rejilla (no en los valores intermedios entre ellos).",
             },
             {
               label: "Limitaciones",
@@ -238,7 +239,7 @@ export const ML_U5_T2: StudyTopic = {
           bullets: [
             {
               label: "Ventajas",
-              text: "Presupuesto fijado directamente, flexible con continuos/log/condicionales y evalúa muchos más valores distintos de los hiperparámetros relevantes cuando solo unos pocos dominan el rendimiento.",
+              text: "Presupuesto fijado directamente, igual de fácil de paralelizar que Grid Search (pruebas independientes), flexible con variables continuas/log/condicionales y evalúa muchos más valores distintos de los hiperparámetros relevantes cuando solo unos pocos dominan el rendimiento.",
             },
             {
               label: "Limitaciones",
@@ -276,9 +277,10 @@ export const ML_U5_T2: StudyTopic = {
       ],
       examTraps: [
         {
-          title: "Grid Search solo garantiza el óptimo DENTRO de su cuadrícula",
+          title:
+            "Grid Search queda ciego a los huecos entre sus puntos discretos",
           point:
-            "Si los valores discretos elegidos no cubren la región prometedora, Grid Search jamás podrá descubrirla.",
+            "Ningún método puede encontrar un óptimo fuera del rango exterior (Λ) que definas, pero Grid Search tiene además un límite propio: incluso si el óptimo está DENTRO del rango [min, max], cuando cae entre dos nodos discretos de la rejilla (p. ej. lr = 0,003 con rejilla {0,001, 0,01, 0,1}), Grid Search jamás lo probará — mientras que Random Search o la optimización bayesiana sí muestrean de forma continua dentro del intervalo.",
         },
       ],
       diagnosticPairs: [

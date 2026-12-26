@@ -41,6 +41,8 @@ import {
   buildUnitRapidRevisionQuiz,
   collectTopicDiagnosticPairs,
   createEmptyStore,
+  getCardsMetrics,
+  getCourseExamInfo,
   getSectionMetrics,
   getTopicMetrics,
   gradeStudyCard,
@@ -767,6 +769,28 @@ export function StudyShell({
             const courseTopics = STUDY_TOPICS.filter(
               (t) => t.courseId === outline.courseId,
             );
+            const courseExamDate = getCourseExamInfo(outline.courseId).examDate;
+            const courseCards = courseTopics.flatMap((t) => t.cards);
+            const courseMetrics = getCardsMetrics(
+              courseCards,
+              store,
+              undefined,
+              courseExamDate,
+            );
+            const countCompletedSections = (t: StudyTopic) =>
+              t.sections.filter((sec) => {
+                const sm = getSectionMetrics(t, sec.id, store);
+                return sm.totalCards > 0 && sm.seenCount === sm.totalCards;
+              }).length;
+            const isTopicCompleted = (t: StudyTopic) =>
+              t.sections.length > 0 &&
+              countCompletedSections(t) === t.sections.length;
+            const completedUnitsCount = outline.units.filter((u) => {
+              const uTopics = courseTopics.filter(
+                (t) => t.unitNumber === u.unitNumber,
+              );
+              return uTopics.length > 0 && uTopics.every(isTopicCompleted);
+            }).length;
 
             return (
               <div
@@ -792,17 +816,19 @@ export function StudyShell({
                       {mod.shortName}
                     </span>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      courseTopics.length > 0
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {courseTopics.length > 0
-                      ? `${courseTopics.length} ${courseTopics.length === 1 ? "tema" : "temas"}`
-                      : `${outline.units.length} uds`}
-                  </span>
+                  {courseTopics.length > 0 ? (
+                    <span
+                      className={`shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${scorePillClass(courseMetrics.status)}`}
+                      title={`Recuerdo estimado en examen: ${courseMetrics.examRecallPct}% · ${completedUnitsCount}/${outline.units.length} unidades completadas · ${courseMetrics.seenCount}/${courseMetrics.totalCards} tarjetas`}
+                    >
+                      {courseMetrics.examRecallPct}% ({completedUnitsCount}/
+                      {outline.units.length} uds)
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                      {outline.units.length} uds
+                    </span>
+                  )}
                 </button>
 
                 {isExpanded && (
@@ -811,6 +837,15 @@ export function StudyShell({
                       const unitTopics = courseTopics.filter(
                         (t) => t.unitNumber === unit.unitNumber,
                       );
+                      const unitCards = unitTopics.flatMap((t) => t.cards);
+                      const unitMetrics = getCardsMetrics(
+                        unitCards,
+                        store,
+                        undefined,
+                        courseExamDate,
+                      );
+                      const completedTopicsCount =
+                        unitTopics.filter(isTopicCompleted).length;
                       const unitPacks = getStudyPacksForUnit(
                         outline.courseId,
                         unit.unitNumber,
@@ -845,22 +880,35 @@ export function StudyShell({
                             }
                             className="flex w-full items-start justify-between gap-2 text-left transition hover:text-red-700"
                           >
-                            <p className="text-[11px] font-bold text-slate-800">
+                            <p className="min-w-0 flex-1 text-[11px] font-bold text-slate-800">
                               U{unit.unitNumber} · {unit.title}
                             </p>
-                            {companionCount > 0 && unitTopics.length === 0 ? (
-                              <span className="shrink-0 rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
-                                Guía comp.
-                              </span>
-                            ) : unitPacks.length > 0 ? (
-                              <span className="shrink-0 rounded-sm bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-900">
-                                +{unitPacks.length} pack
-                              </span>
-                            ) : !hasContent ? (
-                              <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
-                                Pendiente
-                              </span>
-                            ) : null}
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              {unitTopics.length > 0 ? (
+                                <span
+                                  className={`rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${scorePillClass(unitMetrics.status)}`}
+                                  title={`Recuerdo estimado en examen: ${unitMetrics.examRecallPct}% · ${completedTopicsCount}/${unitTopics.length} temas completados · ${unitMetrics.seenCount}/${unitMetrics.totalCards} tarjetas`}
+                                >
+                                  {unitMetrics.examRecallPct}% (
+                                  {completedTopicsCount}/{unitTopics.length}{" "}
+                                  {unitTopics.length === 1 ? "tema" : "temas"})
+                                </span>
+                              ) : companionCount > 0 ? (
+                                <span className="rounded-sm bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
+                                  Guía comp.
+                                </span>
+                              ) : !hasContent ? (
+                                <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-500">
+                                  Pendiente
+                                </span>
+                              ) : null}
+                              {unitPacks.length > 0 && (
+                                <span className="rounded-sm bg-violet-100 px-1.5 py-0.5 text-[9px] font-bold text-violet-900">
+                                  +{unitPacks.length}{" "}
+                                  {unitPacks.length === 1 ? "pack" : "packs"}
+                                </span>
+                              )}
+                            </div>
                           </button>
 
                           {unitTopics.length > 0 ? (
@@ -870,6 +918,8 @@ export function StudyShell({
                                   mainView === "topic" &&
                                   topic.id === activeTopic.id;
                                 const m = getTopicMetrics(topic, store);
+                                const completedSecs =
+                                  countCompletedSections(topic);
                                 return (
                                   <button
                                     key={topic.id}
@@ -899,11 +949,17 @@ export function StudyShell({
                                           {topic.sections.length} apartados ·{" "}
                                           {topic.cards.length} tarj.
                                         </span>
-                                        {m.seenCount > 0 && (
-                                          <span className="font-mono font-bold text-indigo-700">
-                                            {m.masteryPct}%
-                                          </span>
-                                        )}
+                                        <span
+                                          className={`shrink-0 font-mono font-bold ${
+                                            m.seenCount > 0
+                                              ? "text-indigo-700"
+                                              : "text-slate-400"
+                                          }`}
+                                          title={`Recuerdo estimado en examen: ${m.examRecallPct}% · ${completedSecs}/${topic.sections.length} apartados completados · ${m.seenCount}/${m.totalCards} tarjetas`}
+                                        >
+                                          {m.examRecallPct}% ({completedSecs}/
+                                          {topic.sections.length})
+                                        </span>
                                       </div>
                                     </div>
                                   </button>
@@ -1692,9 +1748,10 @@ export function StudyShell({
                           {section.intuition}
                         </p>
 
-                        {section.diagramId && (
-                          <TopicVisual diagramId={section.diagramId} />
-                        )}
+                        {section.diagramId &&
+                          section.diagramPlacement !== "after-concepts" && (
+                            <TopicVisual diagramId={section.diagramId} />
+                          )}
 
                         {section.keyConcepts &&
                           section.keyConcepts.length > 0 && (
@@ -1744,6 +1801,11 @@ export function StudyShell({
                                 </div>
                               ))}
                             </div>
+                          )}
+
+                        {section.diagramId &&
+                          section.diagramPlacement === "after-concepts" && (
+                            <TopicVisual diagramId={section.diagramId} />
                           )}
 
                         {section.formulas && section.formulas.length > 0 && (
