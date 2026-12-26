@@ -3,12 +3,20 @@ import type {
   StudyQuestionPack,
   StudyTopic,
 } from "@/types/study";
+import { ML_U1_T1 } from "./ml-u1-t1";
+import { ML_U1_T2 } from "./ml-u1-t2";
 import { ML_U5_T1 } from "./ml-u5-t1";
 import { ML_U5_T2 } from "./ml-u5-t2";
 import { ML_U5_T3 } from "./ml-u5-t3";
 import { ML_U5_DISCRIMINATION_PACK } from "./packs/ml-u5-discrimination";
 
-export const STUDY_TOPICS: StudyTopic[] = [ML_U5_T1, ML_U5_T2, ML_U5_T3];
+export const STUDY_TOPICS: StudyTopic[] = [
+  ML_U1_T1,
+  ML_U1_T2,
+  ML_U5_T1,
+  ML_U5_T2,
+  ML_U5_T3,
+];
 
 export const STUDY_PACKS: StudyQuestionPack[] = [ML_U5_DISCRIMINATION_PACK];
 

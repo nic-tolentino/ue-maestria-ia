@@ -1,4 +1,7 @@
 export type StudyDiagramId =
+  | "ai-ml-dl-nesting"
+  | "ml-paradigm-compare"
+  | "ml-project-lifecycle"
   | "train-val-test"
   | "overfitting-interactive"
   | "cross-validation"

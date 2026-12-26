@@ -1349,11 +1349,206 @@ function DagOrchestrationVisual() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* ML Unit 1 Visuals: IA ⊃ ML ⊃ DL, Paradigm Compare, 7-Phase Project Cycle   */
+/* -------------------------------------------------------------------------- */
+
+function AiMlDlNestingVisual() {
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Jerarquía Inteligencia Artificial ⊃ Machine Learning ⊃ Deep Learning
+      </p>
+
+      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-xs font-bold text-indigo-950">
+            Inteligencia Artificial (IA · 1956, Dartmouth)
+          </span>
+          <span className="text-[11px] text-indigo-800/90">
+            Campo amplio que incluye reglas lógicas, búsqueda y sistemas basados en datos
+          </span>
+        </div>
+
+        <div className="mt-3 rounded-xl border border-sky-300 bg-sky-50/90 p-3.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-xs font-bold text-sky-950">
+              Machine Learning (ML · estadística matemática)
+            </span>
+            <span className="text-[11px] text-sky-900/90">
+              Árboles de decisión, regresión logística, SVM, KNN, bosques aleatorios…
+            </span>
+          </div>
+
+          <div className="mt-3 rounded-xl border border-emerald-300 bg-emerald-50 p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-xs font-bold text-emerald-950">
+                Deep Learning (1986, Rina Dechter · redes neuronales profundas)
+              </span>
+              <span className="text-[11px] text-emerald-900/90">
+                Visión artificial, reconocimiento del habla y procesamiento del lenguaje
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MlParadigmCompareVisual() {
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+        Esquema visual · Programación tradicional vs. Paradigma de Machine Learning
+      </p>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <p className="text-xs font-bold text-slate-900">
+            Programación tradicional (reglas fijas)
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-slate-800">
+              Datos
+            </span>
+            <span className="text-slate-400">+</span>
+            <span className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-amber-950">
+              Programa (reglas)
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className="rounded-lg bg-slate-900 px-2.5 py-1.5 text-white">
+              Ordenador
+            </span>
+            <span className="text-slate-400">→</span>
+            <span className="rounded-lg bg-emerald-100 px-2.5 py-1.5 text-emerald-950">
+              Resultado
+            </span>
+          </div>
+          <p className="mt-2.5 text-[11px] leading-relaxed text-slate-600">
+            El experto humano aporta <strong>todas las reglas</strong> (p. ej. umbrales fijos de glucosa e insulina).
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5">
+          <p className="text-xs font-bold text-indigo-950">
+            Paradigma de Machine Learning (reglas estadísticas)
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <span className="rounded-lg bg-white px-2.5 py-1.5 text-slate-800 ring-1 ring-indigo-200">
+              Datos
+            </span>
+            <span className="text-indigo-400">+</span>
+            <span className="rounded-lg bg-emerald-100 px-2.5 py-1.5 text-emerald-950">
+              Resultados históricos
+            </span>
+            <span className="text-indigo-400">→</span>
+            <span className="rounded-lg bg-indigo-700 px-2.5 py-1.5 text-white">
+              Ordenador
+            </span>
+            <span className="text-indigo-400">→</span>
+            <span className="rounded-lg bg-amber-100 px-2.5 py-1.5 text-amber-950">
+              Programa (reglas)
+            </span>
+          </div>
+          <p className="mt-2.5 text-[11px] leading-relaxed text-indigo-950/85">
+            El experto elige las variables relevantes y aporta históricos; el ordenador <strong>extrae estadísticamente</strong> las reglas.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function MlProjectLifecycleVisual() {
+  const phases = [
+    { num: 1, title: "Objetivo de negocio", group: "data" },
+    { num: 2, title: "Recogida en crudo", group: "data" },
+    { num: 3, title: "Exploración y limpieza", group: "data" },
+    { num: 4, title: "Transformación y feature engineering", group: "data" },
+    { num: 5, title: "Entrenamiento", group: "model" },
+    { num: 6, title: "Evaluación de calidad", group: "model" },
+    { num: 7, title: "Puesta en producción (cíclica)", group: "prod" },
+  ] as const;
+
+  return (
+    <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-600">
+          Esquema visual · Las 7 fases y la distribución de esfuerzo (90 % vs. 10 %)
+        </p>
+      </div>
+
+      {/* 90/10 Effort Bar */}
+      <div className="rounded-xl border border-slate-200 bg-white p-3">
+        <div className="flex h-6 w-full overflow-hidden rounded-lg font-mono text-[10px] font-bold">
+          <div
+            className="flex items-center justify-center bg-indigo-600 text-white"
+            style={{ width: "90%" }}
+          >
+            90 % · Fases 1–4 (Negocio y preparación de datos)
+          </div>
+          <div
+            className="flex items-center justify-center bg-emerald-600 text-white"
+            style={{ width: "10%" }}
+          >
+            10 %
+          </div>
+        </div>
+        <p className="mt-1.5 text-[11px] text-slate-500">
+          Las plataformas modernas aceleran entrenamiento y evaluación (10 %); el verdadero cuello de botella está en negocio, recogida, limpieza y feature engineering (90 %).
+        </p>
+      </div>
+
+      {/* 7 Phases Flow */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {phases.map((p) => {
+          const tone =
+            p.group === "data"
+              ? "border-indigo-200 bg-indigo-50/60 text-indigo-950"
+              : p.group === "model"
+                ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                : "border-amber-200 bg-amber-50/70 text-amber-950";
+          const badge =
+            p.group === "data"
+              ? "bg-indigo-600 text-white"
+              : p.group === "model"
+                ? "bg-emerald-600 text-white"
+                : "bg-amber-600 text-white";
+          return (
+            <div
+              key={p.num}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${tone}`}
+            >
+              <span
+                className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[10px] font-bold ${badge}`}
+              >
+                {p.num}
+              </span>
+              <span className="leading-snug">{p.title}</span>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="text-[11px] font-medium text-slate-600">
+        ↻ <strong>Sistema vivo:</strong> tras pasar a producción se monitoriza y reentrena periódicamente (o se vuelve a fases anteriores si surgen nuevos datos o cambia el objetivo).
+      </p>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* Dispatcher                                                                 */
 /* -------------------------------------------------------------------------- */
 
 export function TopicVisual({ diagramId }: { diagramId: StudyDiagramId }) {
   switch (diagramId) {
+    case "ai-ml-dl-nesting":
+      return <AiMlDlNestingVisual />;
+    case "ml-paradigm-compare":
+      return <MlParadigmCompareVisual />;
+    case "ml-project-lifecycle":
+      return <MlProjectLifecycleVisual />;
     case "train-val-test":
       return <TrainValTestVisual />;
     case "overfitting-interactive":
